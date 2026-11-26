@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import 'activity.dart';
 import 'catalog.dart';
@@ -8,7 +9,7 @@ import 'notifications.dart';
 import 'title.dart';
 
 const _lists = ['upcoming', 'now', 'trending', 'tv'];
-const _listLabels = ['Em breve', 'Já disponíveis', 'Tendências', 'Séries'];
+List<String> get _listLabels => [tr('Em breve', 'Coming soon'), tr('Já disponíveis', 'Available now'), tr('Tendências', 'Trending'), tr('Séries', 'Series')];
 
 /// Painel: galeria de novidades e resumo do que está a acontecer no servidor.
 class DashboardScreen extends StatefulWidget {
@@ -52,7 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Tag('EM DESTAQUE${str(m['date']).isNotEmpty ? ' · ${fmtDay(m['date']).toUpperCase()}' : ''}', background: const Color(0xB30A0B0E)),
+                  Tag('${tr('EM DESTAQUE', 'FEATURED')}${str(m['date']).isNotEmpty ? ' · ${fmtDay(m['date']).toUpperCase()}' : ''}', background: const Color(0xB30A0B0E)),
                   const Spacer(),
                   Text(str(m['title']), maxLines: 2, overflow: TextOverflow.ellipsis, style: heading(30)),
                   const SizedBox(height: 12),
@@ -60,10 +61,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       FilledButton(
                         onPressed: _has(m) ? null : () => _add(m),
-                        child: Text(_has(m) ? 'Na biblioteca' : (Api.canManage ? 'Adicionar' : 'Pedir')),
+                        child: Text(_has(m) ? tr('Na biblioteca', 'In library') : (Api.canManage ? tr('Adicionar', 'Add') : tr('Pedir', 'Request'))),
                       ),
                       const SizedBox(width: 8),
-                      OutlinedButton(onPressed: () => _details(m), child: const Text('Detalhes')),
+                      OutlinedButton(onPressed: () => _details(m), child: Text(tr('Detalhes', 'Details'))),
                     ],
                   ),
                 ],
@@ -96,7 +97,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Container(
                     decoration: BoxDecoration(shape: BoxShape.circle, color: has ? C.green : C.accent, border: Border.all(color: C.bg, width: 4)),
                     child: IconButton(
-                      tooltip: has ? '${m['title']} já está na biblioteca' : 'Adicionar ${m['title']}',
+                      tooltip: has ? tr('${m['title']} já está na biblioteca', '${m['title']} is already in the library') : tr('Adicionar ${m['title']}', 'Add ${m['title']}'),
                       onPressed: has ? null : () => _add(m),
                       icon: Icon(has ? Icons.check_rounded : Icons.add_rounded, color: C.onAccent, size: 22),
                       constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -109,7 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 8),
           Text(str(m['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          Text(has ? 'Na tua biblioteca' : fmtDay(m['date']), style: small),
+          Text(has ? tr('Na tua biblioteca', 'In your library') : fmtDay(m['date']), style: small),
         ],
       ),
     );
@@ -120,7 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       key: ValueKey('discover-$_list-$_round'),
       load: () async => await Api.get('/api/discover?list=${_lists[_list]}') as List<dynamic>,
       builder: (context, items, _) {
-        if (items.isEmpty) return const EmptyNote('Sem novidades nesta lista.');
+        if (items.isEmpty) return EmptyNote(tr('Sem novidades nesta lista.', 'Nothing new in this list.'));
         final list = items.cast<Map<String, dynamic>>();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,8 +170,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${weekdaysLong[now.weekday - 1]}, ${now.day} de ${monthsLong[now.month - 1]}', style: small),
-                      Text('Novidades', style: heading(28)),
+                      Text(Lang.english ? '${weekdaysLong[now.weekday - 1]}, ${monthsLong[now.month - 1]} ${now.day}' : '${weekdaysLong[now.weekday - 1]}, ${now.day} de ${monthsLong[now.month - 1]}', style: small),
+                      Text(tr('Novidades', 'What\'s new'), style: heading(28)),
                     ],
                   ),
                 ),
@@ -186,14 +187,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           Container(width: 8, height: 8, decoration: BoxDecoration(color: numOf(streams) > 0 ? C.green : C.muted, shape: BoxShape.circle)),
                           const SizedBox(width: 8),
-                          Text(streams != null ? '${numOf(streams).toInt()} a ver' : '${numOf(pending).toInt()} pedidos', style: const TextStyle(fontSize: 13)),
+                          Text(streams != null ? tr('${numOf(streams).toInt()} a ver', '${numOf(streams).toInt()} watching') : tr('${numOf(pending).toInt()} pedidos', numOf(pending).toInt() == 1 ? '1 request' : '${numOf(pending).toInt()} requests'), style: const TextStyle(fontSize: 13)),
                         ],
                       ),
                     ),
                   ),
                 Stack(
                   children: [
-                    RoundIcon(Icons.notifications_none_rounded, tooltip: 'Notificações${unread ? ', há avisos por ler' : ''}', onTap: () async {
+                    RoundIcon(Icons.notifications_none_rounded, tooltip: tr('Notificações${unread ? ', há avisos por ler' : ''}', 'Notifications${unread ? ', unread alerts' : ''}'), onTap: () async {
                       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()));
                       if (mounted) setState(() {});
                     }),
@@ -229,7 +230,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: OutlinedButton.icon(
               onPressed: () => push(context, const CatalogScreen()),
               icon: const Icon(Icons.travel_explore_rounded, size: 20),
-              label: const Text('Catálogo completo · Netflix, Disney+ e outras'),
+              label: Text(tr('Catálogo completo · Netflix, Disney+ e outras', 'Full catalogue · Netflix, Disney+ and more')),
             ),
           ),
           if (dl != null)
@@ -246,11 +247,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            numOf(dl['count']) == 0 ? 'Sem downloads em curso' : '${numOf(dl['count']).toInt()} downloads · ${fmtSpeed(numOf(dl['speed']))}',
+                            numOf(dl['count']) == 0 ? tr('Sem downloads em curso', 'No downloads in progress') : tr('${numOf(dl['count']).toInt()} downloads · ${fmtSpeed(numOf(dl['speed']))}', '${numOf(dl['count']).toInt()} ${numOf(dl['count']).toInt() == 1 ? 'download' : 'downloads'} · ${fmtSpeed(numOf(dl['speed']))}'),
                             style: const TextStyle(fontSize: 14),
                           ),
                         ),
-                        if (numOf(dl['left']) > 0) Text('faltam ${fmtBytes(numOf(dl['left']))}', style: small),
+                        if (numOf(dl['left']) > 0) Text(tr('faltam ${fmtBytes(numOf(dl['left']))}', '${fmtBytes(numOf(dl['left']))} left'), style: small),
                       ],
                     ),
                     for (final t in (dl['top'] as List? ?? const [])) ...[

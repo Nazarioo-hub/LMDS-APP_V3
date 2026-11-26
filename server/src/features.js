@@ -1,10 +1,15 @@
 // Funcionalidades que juntam vários serviços: novidades, calendário, pesquisa, atividade, pedidos, servidor e eventos.
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { cfg, addEvent, events } from './store.js';
 import { svcJson, postJson, enabled, enabledOfKind, health, HttpError, TYPES } from './services.js';
 import { listDownloads, downloadAction, isDownloader } from './downloads.js';
 
 const safe = (p, fallback = null) => p.catch(() => fallback);
+
+// Idioma pedido pela app em cada pedido (cabeçalho X-Lang); sem ele vale o do painel.
+export const reqLang = new AsyncLocalStorage();
+export const lang = () => reqLang.getStore() || cfg.language;
 
 // ---------- cache em memória, para não repetir pedidos ao TMDB e ao Trakt ----------
 const cache = new Map();
@@ -23,7 +28,7 @@ const TRAKT_URL = process.env.TRAKT_URL || 'https://api.trakt.tv';
 // ---------- novidades e catálogo (TMDB) ----------
 export async function tmdb(path, params = {}) {
   if (!cfg.tmdbKey) throw new HttpError(400, 'Falta a chave do TMDB no painel do servidor');
-  const qs = new URLSearchParams({ language: cfg.language, region: cfg.region, ...params });
+  const qs = new URLSearchParams({ language: lang(), region: cfg.region, ...params });
   const headers = {};
   if (cfg.tmdbKey.length > 40) headers.Authorization = 'Bearer ' + cfg.tmdbKey; else qs.set('api_key', cfg.tmdbKey);
   const res = await fetch(`${TMDB_URL}${path}?${qs}`, { headers, signal: AbortSignal.timeout(15000) });
@@ -70,7 +75,7 @@ const digits = (v) => String(v ?? '').replace(/[^\d|,]/g, '');
 /** Plataformas de streaming do país configurado e géneros, para os filtros da app. */
 export async function catalogOptions(type) {
   const t = type === 'tv' ? 'tv' : 'movie';
-  const data = await cached(`options-${t}-${cfg.region}-${cfg.language}`, 6 * 3600e3, async () => {
+  const data = await cached(`options-${t}-${cfg.region}-${lang()}`, 6 * 3600e3, async () => {
     const [prov, gen] = await Promise.all([tmdb(`/watch/providers/${t}`, { watch_region: cfg.region }), tmdb(`/genre/${t}/list`)]);
     const order = (p) => (p.display_priorities && p.display_priorities[cfg.region] != null ? p.display_priorities[cfg.region] : p.display_priority ?? 999);
     return {
@@ -99,7 +104,7 @@ async function traktList(t, kind, page, lib) {
   const base = t === 'tv' ? 'shows' : 'movies';
   const list = await cached(`trakt-${base}-${kind}-${page}`, 15 * 60e3, () => trakt(`/${base}/${TRAKT_LISTS[kind]}?page=${page}&limit=20`));
   const ids = list.map((x) => ((x.movie || x.show || x).ids || {}).tmdb).filter(Boolean);
-  const details = await Promise.all(ids.map((id) => safe(cached(`tmdb-${t}-${id}-${cfg.language}`, 24 * 3600e3, () => tmdb(`/${t}/${id}`)))));
+  const details = await Promise.all(ids.map((id) => safe(cached(`tmdb-${t}-${id}-${lang()}`, 24 * 3600e3, () => tmdb(`/${t}/${id}`)))));
   return { page, totalPages: list.length >= 20 ? page + 1 : page, total: 0, items: details.filter(Boolean).map((r) => norm(r, t, lib)) };
 }
 
@@ -110,7 +115,7 @@ async function forYou(t, lib) {
   // A semente muda uma vez por dia, para a lista variar sem saltar a cada abertura.
   const day = Math.floor(Date.now() / 86400e3);
   const seeds = [...ids].sort((a, b) => ((a * 7919 + day * 104729) % 1009) - ((b * 7919 + day * 104729) % 1009)).slice(0, 6);
-  const lists = await Promise.all(seeds.map((id) => safe(cached(`rec-${t}-${id}-${cfg.language}`, 24 * 3600e3, () => tmdb(`/${t}/${id}/recommendations`)), { results: [] })));
+  const lists = await Promise.all(seeds.map((id) => safe(cached(`rec-${t}-${id}-${lang()}`, 24 * 3600e3, () => tmdb(`/${t}/${id}/recommendations`)), { results: [] })));
   const seen = new Map();
   for (const r of lists.flatMap((l) => l.results || [])) {
     const have = t === 'tv' ? lib.shows.has(r.id) : lib.movies.has(r.id);
@@ -142,21 +147,25 @@ export async function catalog(p) {
     if (digits(p.provider)) { params.with_watch_providers = digits(p.provider); params.with_watch_monetization_types = 'flatrate|free|ads'; }
     if (digits(p.genre)) params.with_genres = digits(p.genre);
     if (digits(p.year)) params[t === 'tv' ? 'first_air_date_year' : 'primary_release_year'] = digits(p.year).slice(0, 4);
-    data = await cached(`discover-${t}-${JSON.stringify(params)}-${cfg.language}`, 10 * 60e3, () => tmdb(`/discover/${t}`, params));
+    data = await cached(`discover-${t}-${JSON.stringify(params)}-${lang()}`, 10 * 60e3, () => tmdb(`/discover/${t}`, params));
   }
   return { page: data.page || page, totalPages: Math.min(data.total_pages || 1, 500), total: data.total_results || 0, items: (data.results || []).map((r) => norm(r, t, lib)) };
 }
 
-export async function discoverAdd({ type, tmdbId }) {
+export async function discoverAdd({ type, tmdbId, qualityProfileId }) {
   const id = Number(tmdbId);
   if (!id) throw new HttpError(400, 'Falta o identificador');
+  // Perfil escolhido na app; sem escolha (ou um id que já não existe) fica o primeiro criado pelo utilizador.
+  const BUILT_IN = new Set(['any', 'sd', 'hd-720p', 'hd-1080p', 'ultra-hd', 'hd - 720p/1080p']);
+  const pick = (profiles) => (profiles.find((p) => p.id === Number(qualityProfileId))
+    || profiles.find((p) => !BUILT_IN.has(String(p.name).toLowerCase())) || profiles[0]).id;
   if (type === 'tv') {
     const [found, roots, profiles] = await Promise.all([
       svcJson('sonarr', '/api/v3/series/lookup?term=' + encodeURIComponent('tmdb:' + id)),
       svcJson('sonarr', '/api/v3/rootfolder'), svcJson('sonarr', '/api/v3/qualityprofile'),
     ]);
     if (!found.length || !roots.length || !profiles.length) throw new HttpError(502, 'Sonarr: série, pasta ou perfil em falta');
-    await postJson('sonarr', '/api/v3/series', { ...found[0], rootFolderPath: roots[0].path, qualityProfileId: profiles[0].id,
+    await postJson('sonarr', '/api/v3/series', { ...found[0], rootFolderPath: roots[0].path, qualityProfileId: pick(profiles),
       monitored: true, seasonFolder: true, addOptions: { searchForMissingEpisodes: true } });
   } else {
     const [movie, roots, profiles] = await Promise.all([
@@ -164,7 +173,7 @@ export async function discoverAdd({ type, tmdbId }) {
       svcJson('radarr', '/api/v3/rootfolder'), svcJson('radarr', '/api/v3/qualityprofile'),
     ]);
     if (!movie || !roots.length || !profiles.length) throw new HttpError(502, 'Radarr: filme, pasta ou perfil em falta');
-    await postJson('radarr', '/api/v3/movie', { ...movie, rootFolderPath: roots[0].path, qualityProfileId: profiles[0].id,
+    await postJson('radarr', '/api/v3/movie', { ...movie, rootFolderPath: roots[0].path, qualityProfileId: pick(profiles),
       monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } });
   }
   libCache.time = 0;

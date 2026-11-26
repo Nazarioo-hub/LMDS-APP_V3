@@ -206,6 +206,20 @@ async function route(req, res) {
     addAudit(user.name, 'Telemóvel emparelhado', String(b.device || ''));
     return send(res, 200, sessionOut(user, createSession(user.name, b.device)));
   }
+  // Um bot do Telegram na mesma máquina pede o código QR com o segredo PAIR_SECRET; sem ele, a rota não existe.
+  if (m === 'POST' && p === '/api/bot/paircode' && process.env.PAIR_SECRET) {
+    attempt('ip:' + ip, 10, 60e3);
+    const given = Buffer.from(String(req.headers['x-pair-secret'] || ''));
+    const want = Buffer.from(process.env.PAIR_SECRET);
+    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) throw new HttpError(401, 'Segredo inválido');
+    const b = await readJson(req);
+    const target = (cfg.users.find((u) => u.name === b.user) || cfg.users.find((u) => u.role === 'admin') || {}).name;
+    if (!target) throw new HttpError(400, 'Ainda não há contas no LMDS');
+    const base = cfg.publicUrl || `http://${req.headers.host}`;
+    const png = await QRCode.toBuffer(JSON.stringify({ u: base, c: createPairCode(target) }), { margin: 2, width: 480 });
+    addAudit(target, 'Código QR pedido pelo bot', String(b.from || ''));
+    return send(res, 200, { url: base, user: target, png: png.toString('base64') });
+  }
   // Webhooks dos serviços: protegidos por um segredo no próprio endereço.
   const hk = /^\/api\/hook\/([a-f0-9]{32})$/.exec(p);
   if (m === 'POST' && hk) {
@@ -380,7 +394,8 @@ async function route(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  route(req, res).catch((e) => {
+  const asked = String(req.headers['x-lang'] || '');
+  feat.reqLang.run(/^[a-z]{2}(-[A-Z]{2})?$/.test(asked) ? asked : '', () => route(req, res)).catch((e) => {
     const status = e instanceof HttpError ? e.status : 500;
     if (status === 500) console.error(e);
     if (!res.headersSent) send(res, status, { error: status === 500 ? 'Erro interno do servidor' : e.message });

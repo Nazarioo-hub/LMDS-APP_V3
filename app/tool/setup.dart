@@ -96,6 +96,8 @@ Future<void> main() async {
           '\t<string>A câmara serve para ler o código QR que liga a app ao teu servidor.</string>\n'
           '\t<key>NSFaceIDUsageDescription</key>\n'
           '\t<string>O Face ID serve para desbloquear o LMDS.</string>\n'
+          '\t<key>NSPhotoLibraryUsageDescription</key>\n'
+          '\t<string>O LMDS só abre ficheiros que escolhes, como um .torrent.</string>\n'
           '\t<key>NSLocalNetworkUsageDescription</key>\n'
           '\t<string>A app liga-se ao servidor LMDS na tua rede.</string>\n'
           '\t<key>NSAppTransportSecurity</key>\n'

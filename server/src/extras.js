@@ -2,7 +2,7 @@
 import { cfg, save, addEvent, events, bus, diskSamples, addDiskSample } from './store.js';
 import { svcJson, svcFetch, postJson, enabled, enabledOfKind, HttpError, TYPES } from './services.js';
 import { listDownloads, downloadAction } from './downloads.js';
-import { tmdb, cached, libraryIds, norm, activity, hookSeen, dashboard } from './features.js';
+import { tmdb, cached, lang, libraryIds, norm, activity, hookSeen, dashboard } from './features.js';
 
 const safe = (p, fallback = null) => p.catch(() => fallback);
 const img = (p, size) => (p ? `https://image.tmdb.org/t/p/${size}${p}` : null);
@@ -14,16 +14,16 @@ export async function title(type, id) {
   const t = type === 'tv' ? 'tv' : 'movie';
   id = Number(id);
   if (!id) throw new HttpError(400, 'Falta o identificador');
-  const lang = cfg.language.slice(0, 2);
+  const iso = lang().slice(0, 2);
   const [d, lib] = await Promise.all([
-    cached(`title-${t}-${id}-${cfg.language}-${cfg.region}`, 6 * 3600e3, () => tmdb(`/${t}/${id}`, {
+    cached(`title-${t}-${id}-${lang()}-${cfg.region}`, 6 * 3600e3, () => tmdb(`/${t}/${id}`, {
       append_to_response: `videos,credits,recommendations,watch/providers,external_ids,${t === 'tv' ? 'content_ratings' : 'release_dates'}`,
-      include_video_language: `${lang},en,null`,
+      include_video_language: `${iso},en,null`,
     })),
     libraryIds(),
   ]);
   const videos = ((d.videos || {}).results || []).filter((v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'));
-  const trailer = videos.find((v) => v.iso_639_1 === lang && v.type === 'Trailer') || videos.find((v) => v.type === 'Trailer') || videos[0];
+  const trailer = videos.find((v) => v.iso_639_1 === iso &&v.type === 'Trailer') || videos.find((v) => v.type === 'Trailer') || videos[0];
   const prov = (((d['watch/providers'] || {}).results || {})[cfg.region]) || {};
   const names = (list) => (list || []).map((p) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92') }));
   let certification = '';
@@ -36,7 +36,7 @@ export async function title(type, id) {
   }
   let collection = null;
   if (d.belongs_to_collection) {
-    const c = await safe(cached(`collection-${d.belongs_to_collection.id}-${cfg.language}`, 24 * 3600e3, () => tmdb(`/collection/${d.belongs_to_collection.id}`)));
+    const c = await safe(cached(`collection-${d.belongs_to_collection.id}-${lang()}`, 24 * 3600e3, () => tmdb(`/collection/${d.belongs_to_collection.id}`)));
     if (c) {
       const parts = (c.parts || []).sort((a, b) => String(a.release_date || '9').localeCompare(String(b.release_date || '9'))).map((p) => norm(p, 'movie', lib));
       collection = { name: c.name, parts, missing: parts.filter((p) => !p.inLibrary).length };

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 
 class C {
   static const bg = Color(0xFF0A0B0E);
@@ -98,7 +99,7 @@ String fmtBytes(num b) {
     i++;
   }
   final text = v >= 100 || i < 2 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
-  return '${text.replaceAll('.', ',')} ${units[i]}';
+  return '${Lang.english ? text : text.replaceAll('.', ',')} ${units[i]}';
 }
 
 String fmtSpeed(num b) => '${fmtBytes(b)}/s';
@@ -112,10 +113,16 @@ String fmtEta(dynamic seconds) {
   return '${s ~/ 86400} d';
 }
 
-const _months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const weekdaysShort = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
-const weekdaysLong = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
-const monthsLong = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+List<String> get _months => Lang.english
+    ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    : ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+List<String> get weekdaysShort => Lang.english ? ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] : ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+List<String> get weekdaysLong => Lang.english
+    ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    : ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+List<String> get monthsLong => Lang.english
+    ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    : ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 DateTime? parseDate(dynamic v) => v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
 
@@ -123,6 +130,7 @@ String fmtDay(dynamic v) {
   final d = v is DateTime ? v : parseDate(v);
   if (d == null) return '';
   final sameYear = d.year == DateTime.now().year;
+  if (Lang.english) return '${_months[d.month - 1]} ${d.day}${sameYear ? '' : ', ${d.year}'}';
   return '${d.day} ${_months[d.month - 1]}${sameYear ? '' : ' ${d.year}'}';
 }
 
@@ -130,10 +138,10 @@ String fmtTime(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.t
 
 String fmtAgo(DateTime d) {
   final diff = DateTime.now().difference(d);
-  if (diff.inMinutes < 1) return 'agora';
-  if (diff.inMinutes < 60) return 'há ${diff.inMinutes} min';
-  if (diff.inHours < 24) return 'há ${diff.inHours} h';
-  if (diff.inDays == 1) return 'ontem';
+  if (diff.inMinutes < 1) return tr('agora', 'now');
+  if (diff.inMinutes < 60) return tr('há ${diff.inMinutes} min', '${diff.inMinutes} min ago');
+  if (diff.inHours < 24) return tr('há ${diff.inHours} h', '${diff.inHours} h ago');
+  if (diff.inDays == 1) return tr('ontem', 'yesterday');
   return fmtDay(d);
 }
 
@@ -145,7 +153,7 @@ void toast(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
-String errorText(Object e) => e is ApiException ? e.message : 'Algo correu mal. Tenta outra vez.';
+String errorText(Object e) => e is ApiException ? e.message : tr('Algo correu mal. Tenta outra vez.', 'Something went wrong. Try again.');
 
 /// Corre uma ação no servidor e mostra o resultado numa mensagem curta.
 Future<bool> act(BuildContext context, Future<dynamic> Function() action, [String? done]) async {
@@ -168,7 +176,7 @@ Future<bool> confirm(BuildContext context, String title, String text, String yes
       title: Text(title, style: heading(20)),
       content: Text(text, style: const TextStyle(color: C.muted, height: 1.45)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar', style: TextStyle(color: C.text))),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancelar', 'Cancel'), style: const TextStyle(color: C.text))),
         FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
       ],
     ),
@@ -397,9 +405,12 @@ class _LoaderState<T> extends State<Loader<T>> {
     super.dispose();
   }
 
+  bool _english = Lang.english;
+
   Future<void> _reload({bool silent = false}) async {
     if (_busy) return;
     _busy = true;
+    _english = Lang.english;
     try {
       final d = await widget.load();
       if (!mounted) return;
@@ -418,9 +429,11 @@ class _LoaderState<T> extends State<Loader<T>> {
 
   @override
   Widget build(BuildContext context) {
+    // Mudou o idioma: os títulos do TMDB vêm do servidor, por isso volta a pedi-los.
+    if (_english != Lang.english) Future.microtask(() => _reload(silent: true));
     final data = _data;
     if (_error != null && data == null) {
-      return EmptyNote(_error!, action: 'Tentar outra vez', onAction: () {
+      return EmptyNote(_error!, action: tr('Tentar outra vez', 'Try again'), onAction: () {
         setState(() => _error = null);
         _reload();
       });
@@ -448,7 +461,7 @@ class SubPage extends StatelessWidget {
       children: [
         Row(
           children: [
-            RoundIcon(Icons.arrow_back_ios_new_rounded, tooltip: 'Voltar', onTap: () => Navigator.maybePop(context)),
+            RoundIcon(Icons.arrow_back_ios_new_rounded, tooltip: tr('Voltar', 'Back'), onTap: () => Navigator.maybePop(context)),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

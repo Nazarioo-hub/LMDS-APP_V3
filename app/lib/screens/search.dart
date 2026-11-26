@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Pesquisa em todos os indexadores (Prowlarr e Jackett) de uma vez.
@@ -18,8 +19,8 @@ class _SearchScreenState extends State<SearchScreen> {
   int _sort = 0;
   final Set<String> _sent = {};
 
-  static const _filters = ['Tudo', 'Usenet', 'Torrent'];
-  static const _sorts = ['Mais recentes', 'Maiores', 'Mais seeds'];
+  static List<String> get _filters => [tr('Tudo', 'All'), 'Usenet', 'Torrent'];
+  static List<String> get _sorts => [tr('Mais recentes', 'Newest'), tr('Maiores', 'Largest'), tr('Mais seeds', 'Most seeds')];
 
   @override
   void dispose() {
@@ -32,7 +33,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final res = await Api.post('/api/search/grab', {'id': r['id']}) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() => _sent.add(str(r['id'])));
-      toast(context, 'Enviado para ${str(res['sentTo'])}');
+      toast(context, tr('Enviado para ${str(res['sentTo'])}', 'Sent to ${str(res['sentTo'])}'));
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     }
@@ -78,7 +79,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       Text([
                         fmtBytes(numOf(r['size'])),
                         if (torrent && r['seeders'] != null) '${numOf(r['seeders']).toInt()} seeds',
-                        if (r['ageDays'] != null) '${numOf(r['ageDays']).toInt()} dias',
+                        if (r['ageDays'] != null) '${numOf(r['ageDays']).toInt()} ${numOf(r['ageDays']).toInt() == 1 ? tr('dia', 'day') : tr('dias', 'days')}',
                         str(r['indexer']),
                       ].where((s) => s.isNotEmpty).join(' · '), style: small),
                     ],
@@ -87,7 +88,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
             RoundIcon(sent ? Icons.check_rounded : Icons.download_rounded,
-                tooltip: sent ? 'Já enviado' : 'Enviar para download',
+                tooltip: sent ? tr('Já enviado', 'Already sent') : tr('Enviar para download', 'Send to download'),
                 background: C.raised,
                 color: sent ? C.green : C.accent,
                 onTap: sent ? null : () => _grab(r)),
@@ -102,19 +103,19 @@ class _SearchScreenState extends State<SearchScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, navSpace),
       children: [
-        const Text('Prowlarr e Jackett', style: small),
-        Text('Pesquisa', style: heading(28)),
+        Text(tr('Prowlarr e Jackett', 'Prowlarr and Jackett'), style: small),
+        Text(tr('Pesquisa', 'Search'), style: heading(28)),
         const SizedBox(height: 12),
         TextField(
           controller: _ctrl,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Procurar em todos os indexadores',
+            hintText: tr('Procurar em todos os indexadores', 'Search all indexers'),
             prefixIcon: const Icon(Icons.search_rounded, color: C.muted),
             suffixIcon: _term.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Limpar pesquisa',
+                    tooltip: tr('Limpar pesquisa', 'Clear search'),
                     icon: const Icon(Icons.close_rounded, color: C.muted),
                     onPressed: () => setState(() {
                       _ctrl.clear();
@@ -132,7 +133,7 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             Expanded(child: PillRow(labels: _filters, selected: _filter, onSelect: (i) => setState(() => _filter = i))),
             PopupMenuButton<int>(
-              tooltip: 'Ordenar resultados',
+              tooltip: tr('Ordenar resultados', 'Sort results'),
               color: C.raised,
               initialValue: _sort,
               onSelected: (v) => setState(() => _sort = v),
@@ -143,18 +144,18 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         const SizedBox(height: 10),
         if (_term.isEmpty)
-          const EmptyNote('Escreve um título e carrega em procurar. Os resultados vêm de todos os indexadores configurados no servidor.')
+          EmptyNote(tr('Escreve um título e carrega em procurar. Os resultados vêm de todos os indexadores configurados no servidor.', 'Type a title and press search. Results come from all indexers configured on the server.'))
         else
           Loader<List<dynamic>>(
             key: ValueKey('search-$_term'),
             load: () async => await Api.get('/api/search?q=${Uri.encodeQueryComponent(_term)}') as List<dynamic>,
             builder: (context, data, _) {
               final list = _arrange(data);
-              if (list.isEmpty) return EmptyNote('Sem resultados para "$_term".');
+              if (list.isEmpty) return EmptyNote(tr('Sem resultados para "$_term".', 'No results for "$_term".'));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('${list.length} resultados · ${_sorts[_sort].toLowerCase()}', style: small)),
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('${list.length} ${list.length == 1 ? tr('resultado', 'result') : tr('resultados', 'results')} · ${_sorts[_sort].toLowerCase()}', style: small)),
                   for (final r in list.take(150)) _tile(r),
                 ],
               );

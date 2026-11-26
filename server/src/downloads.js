@@ -98,6 +98,14 @@ const ADAPTERS = {
       if (a.action === 'delete') return qbitPost('/api/v2/torrents/delete', { hashes: a.id, deleteFiles: 'true' });
       if (a.action === 'setLimit') return qbitPost('/api/v2/transfer/setDownloadLimit', { limit: String(Math.round(a.value || 0)) });
       if (a.action === 'addUrl') return qbitPost('/api/v2/torrents/add', { urls: a.url });
+      if (a.action === 'addFile') {
+        const form = new FormData();
+        form.append('torrents', new Blob([a.torrent], { type: 'application/x-bittorrent' }), a.name);
+        const res = await svcFetch('qbittorrent', '/api/v2/torrents/add', { method: 'POST', body: form });
+        // O qBittorrent responde 200 com "Fails." quando recusa o ficheiro.
+        if (!res.ok || /fail/i.test(await res.text())) throw new HttpError(502, 'qBittorrent recusou o ficheiro .torrent');
+        return res;
+      }
       throw new HttpError(400, 'Ação desconhecida');
     },
   },
@@ -122,6 +130,7 @@ const ADAPTERS = {
       if (a.action === 'resumeAll') return delugeRpc('core.resume_session');
       if (a.action === 'setLimit') return delugeRpc('core.set_config', [{ max_download_speed: a.value > 0 ? a.value / 1024 : -1 }]);
       if (a.action === 'addUrl') return delugeRpc(a.url.startsWith('magnet:') ? 'core.add_torrent_magnet' : 'core.add_torrent_url', [a.url, {}]);
+      if (a.action === 'addFile') return delugeRpc('core.add_torrent_file', [a.name, a.torrent.toString('base64'), {}]);
       throw new HttpError(400, 'Ação desconhecida');
     },
   },
@@ -152,6 +161,7 @@ const ADAPTERS = {
       if (a.action === 'resumeAll') return transmissionRpc('torrent-start', {});
       if (a.action === 'setLimit') return transmissionRpc('session-set', { 'speed-limit-down-enabled': a.value > 0, 'speed-limit-down': Math.round((a.value || 0) / 1024) });
       if (a.action === 'addUrl') return transmissionRpc('torrent-add', { filename: a.url });
+      if (a.action === 'addFile') return transmissionRpc('torrent-add', { metainfo: a.torrent.toString('base64') });
       throw new HttpError(400, 'Ação desconhecida');
     },
   },
@@ -191,6 +201,15 @@ export const listDownloads = (id) => ADAPTERS[id].list();
 
 export async function downloadAction(id, a) {
   if (a.action === 'addUrl' && !/^(https?:|magnet:)/i.test(String(a.url || ''))) throw new HttpError(400, 'Endereço inválido');
+  if (a.action === 'addFile') {
+    const torrent = Buffer.from(String(a.file || ''), 'base64');
+    // Um .torrent é um dicionário bencode: começa por "d" e tem a chave "info".
+    if (torrent.length < 20 || torrent.length > 1.4 * 1024 * 1024 || torrent[0] !== 0x64 || !torrent.includes('4:info')) {
+      throw new HttpError(400, 'Ficheiro .torrent inválido');
+    }
+    const name = String(a.name || 'ficheiro.torrent').replace(/[^\w.\- ()[\]]/g, '_').slice(0, 120);
+    a = { action: 'addFile', torrent, name };
+  }
   await ADAPTERS[id].action(a);
   return { ok: true };
 }

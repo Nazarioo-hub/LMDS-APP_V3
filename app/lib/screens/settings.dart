@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../i18n.dart';
 import '../main.dart';
 import '../theme.dart';
 
@@ -19,8 +20,9 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String _version = '';
 
-  static const _tabs = ['Painel', 'Biblioteca', 'Downloads', 'Pesquisa', 'Serviços'];
-  static const _lists = {'upcoming': 'Em breve', 'now': 'Já disponíveis', 'trending': 'Tendências', 'tv': 'Séries'};
+  static List<String> get _tabs => [tr('Painel', 'Dashboard'), tr('Biblioteca', 'Library'), 'Downloads', tr('Pesquisa', 'Search'), tr('Serviços', 'Services')];
+  static Map<String, String> get _lists =>
+      {'upcoming': tr('Em breve', 'Coming soon'), 'now': tr('Já disponíveis', 'Available now'), 'trending': tr('Tendências', 'Trending'), 'tv': tr('Séries', 'TV shows')};
 
   @override
   void initState() {
@@ -58,19 +60,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (c) => AlertDialog(
         backgroundColor: C.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text('Segundo endereço', style: heading(20)),
+        title: Text(tr('Segundo endereço', 'Second address'), style: heading(20)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Se o endereço principal não responder, a app tenta este. Útil para ter o endereço de casa e o do Tailscale.',
-                style: TextStyle(color: C.muted, height: 1.45, fontSize: 13)),
+            Text(tr('Se o endereço principal não responder, a app tenta este. Útil para ter o endereço de casa e o do Tailscale.',
+                'If the main address does not respond, the app tries this one. Useful for having both your home address and the Tailscale one.'),
+                style: const TextStyle(color: C.muted, height: 1.45, fontSize: 13)),
             const SizedBox(height: 12),
             TextField(controller: ctrl, keyboardType: TextInputType.url, autocorrect: false, decoration: const InputDecoration(hintText: 'http://192.168.1.20:8787')),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar', style: TextStyle(color: C.text))),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Guardar')),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancelar', 'Cancel'), style: const TextStyle(color: C.text))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: Text(tr('Guardar', 'Save'))),
         ],
       ),
     );
@@ -115,37 +118,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final listKeys = _lists.keys.toList();
+    final langs = {'auto': tr('Automático (telemóvel)', 'Automatic (phone)'), 'pt': 'Português', 'en': 'English'};
     final canUpdate = Platform.isAndroid && !storeBuild && !githubRepo.startsWith('UTILIZADOR');
     return SubPage(
-      title: 'Definições',
+      title: tr('Definições', 'Settings'),
       children: [
-        _group('APARÊNCIA', [
-          _row('Ecrã inicial', _tabs[Prefs.startTab.clamp(0, 4).toInt()], () => _pick('Ecrã inicial', _tabs, Prefs.startTab, (i) => Prefs.startTab = i)),
-          _row('Galeria de novidades', _lists[Prefs.discoverList] ?? 'Em breve',
-              () => _pick('Lista ao abrir', _lists.values.toList(), listKeys.indexOf(Prefs.discoverList), (i) => Prefs.discoverList = listKeys[i])),
+        _group(tr('APARÊNCIA', 'APPEARANCE'), [
+          _row(tr('Idioma', 'Language'), langs[Prefs.language] ?? langs['auto']!,
+              () => _pick(tr('Idioma', 'Language'), langs.values.toList(), langs.keys.toList().indexOf(Prefs.language), (i) => Lang.set(langs.keys.elementAt(i)))),
+          _row(tr('Ecrã inicial', 'Home screen'), _tabs[Prefs.startTab.clamp(0, 4).toInt()], () => _pick(tr('Ecrã inicial', 'Home screen'), _tabs, Prefs.startTab, (i) => Prefs.startTab = i)),
+          _row(tr('Galeria de novidades', 'Discover gallery'), _lists[Prefs.discoverList] ?? tr('Em breve', 'Coming soon'),
+              () => _pick(tr('Lista ao abrir', 'List on open'), _lists.values.toList(), listKeys.indexOf(Prefs.discoverList), (i) => Prefs.discoverList = listKeys[i])),
         ]),
-        _group('LIGAÇÃO', [
-          _row('Endereço principal', Api.base, null),
-          _row('Segundo endereço', Api.altBase.isEmpty ? 'Não definido' : Api.altBase, _editAlt),
-          _row('Utilizador', '${Api.user} · ${const {'admin': 'administrador', 'manage': 'gestor', 'view': 'consulta'}[Api.role] ?? Api.role}', null),
+        _group(tr('LIGAÇÃO', 'CONNECTION'), [
+          _row(tr('Endereço principal', 'Main address'), Api.base, null),
+          _row(tr('Segundo endereço', 'Second address'), Api.altBase.isEmpty ? tr('Não definido', 'Not set') : Api.altBase, _editAlt),
+          _row(tr('Utilizador', 'User'), '${Api.user} · ${{'admin': tr('administrador', 'administrator'), 'manage': tr('gestor', 'manager'), 'view': tr('consulta', 'view only')}[Api.role] ?? Api.role}', null),
         ]),
-        _group('SEGURANÇA', [
-          _row('Pedir biometria ao abrir', Prefs.biometric ? 'Ligado' : 'Desligado', () => setState(() => Prefs.biometric = !Prefs.biometric)),
+        _group(tr('SEGURANÇA', 'SECURITY'), [
+          _row(tr('Pedir biometria ao abrir', 'Require biometrics on open'), Prefs.biometric ? tr('Ligado', 'On') : tr('Desligado', 'Off'), () => setState(() => Prefs.biometric = !Prefs.biometric)),
         ]),
-        _group('SOBRE', [
-          _row('Versão', _version.isEmpty ? '…' : _version, null),
+        _group(tr('SOBRE', 'ABOUT'), [
+          _row(tr('Versão', 'Version'), _version.isEmpty ? '…' : _version, null),
           if (canUpdate)
-            _row('Atualizações', 'Procurar agora', () async {
+            _row(tr('Atualizações', 'Updates'), tr('Procurar agora', 'Check now'), () async {
               final found = await checkForUpdate(context, manual: true);
-              if (!found && context.mounted) toast(context, 'Já tens a versão mais recente.');
+              if (!found && context.mounted) toast(context, tr('Já tens a versão mais recente.', 'You already have the latest version.'));
             }),
         ]),
         const SizedBox(height: 20),
-        const Text(
-          'Serviços, endereços e chaves API alteram-se no painel web do servidor, não aqui. '
-          'Os avisos chegam em tempo real com a app aberta; com ela fechada, liga o ntfy ou o Telegram no painel do servidor.',
+        Text(
+          tr('Serviços, endereços e chaves API alteram-se no painel web do servidor, não aqui. '
+              'Os avisos chegam em tempo real com a app aberta; com ela fechada, liga o ntfy ou o Telegram no painel do servidor.',
+              'Services, addresses and API keys are changed in the server web panel, not here. '
+              'Notices arrive in real time while the app is open; when it is closed, set up ntfy or Telegram in the server panel.'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, height: 1.5, color: C.muted),
+          style: const TextStyle(fontSize: 12, height: 1.5, color: C.muted),
         ),
       ],
     );

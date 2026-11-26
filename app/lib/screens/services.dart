@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import 'activity.dart';
 import 'automation.dart';
@@ -20,7 +21,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   void _open(Map<String, dynamic> s) {
     if (s['enabled'] != true) {
-      toast(context, '${s['name']} ainda não está configurado no painel do servidor.');
+      toast(context, tr('${s['name']} ainda não está configurado no painel do servidor.', '${s['name']} is not configured in the server panel yet.'));
       return;
     }
     switch (str(s['kind'])) {
@@ -35,7 +36,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       case 'arr':
         push(context, const CalendarScreen());
       default:
-        toast(context, s['ok'] == true ? '${s['name']} está a responder.' : str(s['error']));
+        toast(context, s['ok'] == true ? tr('${s['name']} está a responder.', '${s['name']} is responding.') : str(s['error']));
     }
   }
 
@@ -53,22 +54,22 @@ class _ServicesScreenState extends State<ServicesScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [Text('Servidor ${Uri.tryParse(Api.base)?.host ?? ''}', style: small, maxLines: 1, overflow: TextOverflow.ellipsis), Text('Serviços', style: heading(28))],
+                  children: [Text('${tr('Servidor', 'Server')} ${Uri.tryParse(Api.base)?.host ?? ''}', style: small, maxLines: 1, overflow: TextOverflow.ellipsis), Text(tr('Serviços', 'Services'), style: heading(28))],
                 ),
               ),
-              RoundIcon(Icons.tune_rounded, tooltip: 'Definições', onTap: () => push(context, const SettingsScreen())),
+              RoundIcon(Icons.tune_rounded, tooltip: tr('Definições', 'Settings'), onTap: () => push(context, const SettingsScreen())),
             ],
           ),
           const SizedBox(height: 12),
-          const Panel(
+          Panel(
             color: C.accentSoft,
             child: Row(
               children: [
-                Icon(Icons.lock_outline_rounded, color: C.accent, size: 22),
-                SizedBox(width: 12),
+                const Icon(Icons.lock_outline_rounded, color: C.accent, size: 22),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text('Endereços e chaves API vivem no servidor. Aqui vês o estado de cada serviço.',
-                      style: TextStyle(fontSize: 12, height: 1.45, color: Color(0xFFF4E3C3))),
+                  child: Text(tr('Endereços e chaves API vivem no servidor. Aqui vês o estado de cada serviço.', 'Addresses and API keys live on the server. Here you see the status of each service.'),
+                      style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFFF4E3C3))),
                 ),
               ],
             ),
@@ -86,7 +87,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Text('$on ligados · $bad sem resposta · ${list.length - on} por configurar', style: small),
+                    child: Text(tr('$on ligados · $bad sem resposta · ${list.length - on} por configurar', '$on connected · $bad not responding · ${list.length - on} to set up'), style: small),
                   ),
                   GridView.count(
                     crossAxisCount: MediaQuery.of(context).size.width > 600 ? 4 : 2,
@@ -118,7 +119,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(str(s['name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                                    Text(s['enabled'] != true ? 'Por configurar' : (s['ok'] == true ? 'Ligado' : 'Sem resposta'),
+                                    Text(s['enabled'] != true ? tr('Por configurar', 'Not set up') : (s['ok'] == true ? tr('Ligado', 'Connected') : tr('Sem resposta', 'Not responding')),
                                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: C.muted)),
                                   ],
                                 ),
@@ -136,7 +137,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
           OutlinedButton.icon(
             onPressed: () => push(context, const AutomationScreen()),
             icon: const Icon(Icons.auto_mode_rounded, size: 20),
-            label: const Text('Automação e espaço em disco'),
+            label: Text(tr('Automação e espaço em disco', 'Automation and disk space')),
           ),
           const SizedBox(height: 12),
           Panel(
@@ -144,14 +145,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
             child: Row(
               children: [
-                Expanded(child: Text('Sessão: ${Api.user} · este telemóvel', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+                Expanded(child: Text(tr('Sessão: ${Api.user} · este telemóvel', 'Session: ${Api.user} · this phone'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
                 TextButton(
                   onPressed: () async {
-                    if (await confirm(context, 'Terminar sessão?', 'Para voltar a usar a app tens de a ligar outra vez ao servidor.', 'Terminar')) {
+                    if (await confirm(context, tr('Terminar sessão?', 'Sign out?'), tr('Para voltar a usar a app tens de a ligar outra vez ao servidor.', 'To use the app again you have to reconnect it to the server.'), tr('Terminar', 'Sign out'))) {
                       await Api.logout();
                     }
                   },
-                  child: const Text('Terminar', style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: Text(tr('Terminar', 'Sign out'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -180,17 +181,17 @@ class _BazarrScreenState extends State<BazarrScreen> {
   Widget build(BuildContext context) {
     final movies = _tab == 0;
     return SubPage(
-      title: 'Legendas',
-      subtitle: 'Bazarr · em falta',
+      title: tr('Legendas', 'Subtitles'),
+      subtitle: tr('Bazarr · em falta', 'Bazarr · missing'),
       children: [
-        PillRow(labels: const ['Filmes', 'Episódios'], selected: _tab, onSelect: (i) => setState(() => _tab = i)),
+        PillRow(labels: [tr('Filmes', 'Movies'), tr('Episódios', 'Episodes')], selected: _tab, onSelect: (i) => setState(() => _tab = i)),
         const SizedBox(height: 12),
         Loader<Map<String, dynamic>>(
           key: ValueKey('bazarr-$_tab'),
           load: () async => await Api.get(Api.px('bazarr', '/api/${movies ? 'movies' : 'episodes'}/wanted?start=0&length=50')) as Map<String, dynamic>,
           builder: (context, data, reload) {
             final list = ((data['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-            if (list.isEmpty) return const EmptyNote('Não há legendas em falta.');
+            if (list.isEmpty) return EmptyNote(tr('Não há legendas em falta.', 'No missing subtitles.'));
             return Column(
               children: [
                 for (final m in list)
@@ -206,15 +207,15 @@ class _BazarrScreenState extends State<BazarrScreen> {
                               children: [
                                 Text(movies ? str(m['title']) : '${str(m['seriesTitle'])} · ${str(m['episode_number'])}',
                                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
-                                Text('Falta: ${_langs(m)}', style: small),
+                                Text('${tr('Falta', 'Missing')}: ${_langs(m)}', style: small),
                               ],
                             ),
                           ),
-                          RoundIcon(Icons.search_rounded, tooltip: 'Procurar legendas agora', background: C.raised, color: C.accent, onTap: () async {
+                          RoundIcon(Icons.search_rounded, tooltip: tr('Procurar legendas agora', 'Search for subtitles now'), background: C.raised, color: C.accent, onTap: () async {
                             final path = movies
                                 ? '/api/movies?radarrid=${m['radarrId']}&action=search-missing'
                                 : '/api/series?seriesid=${m['sonarrSeriesId']}&action=search-missing';
-                            await act(context, () => Api.patch(Api.px('bazarr', path)), 'Pesquisa de legendas iniciada');
+                            await act(context, () => Api.patch(Api.px('bazarr', path)), tr('Pesquisa de legendas iniciada', 'Subtitle search started'));
                           }),
                         ],
                       ),
@@ -255,7 +256,7 @@ class UnraidScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SubPage(
-      title: 'Servidor',
+      title: tr('Servidor', 'Server'),
       subtitle: 'Unraid',
       children: [
         Loader<Map<String, dynamic>>(
@@ -279,15 +280,15 @@ class UnraidScreen extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Text('${str(d['hostname']).isEmpty ? 'Servidor' : str(d['hostname'])} · array ${str(d['arrayState']).toLowerCase()}', style: small),
+              child: Text('${str(d['hostname']).isEmpty ? tr('Servidor', 'Server') : str(d['hostname'])} · array ${str(d['arrayState']).toLowerCase()}', style: small),
             ),
             Row(
               children: [
                 _tile('CPU', d['cpu'], '%', C.accent),
                 const SizedBox(width: 8),
-                _tile('Memória', d['memory'], '%', C.blue),
+                _tile(tr('Memória', 'Memory'), d['memory'], '%', C.blue),
                 const SizedBox(width: 8),
-                _tile('Disco mais quente', hottest, ' °C', C.green),
+                _tile(tr('Disco mais quente', 'Hottest disk'), hottest, ' °C', C.green),
               ],
             ),
             const SizedBox(height: 10),
@@ -297,18 +298,18 @@ class UnraidScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(child: Text('Discos', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                      if (cap != null) Text('${fmtBytes(numOf(cap['usedKb']) * 1024)} de ${fmtBytes(numOf(cap['totalKb']) * 1024)}', style: small),
+                      Expanded(child: Text(tr('Discos', 'Disks'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                      if (cap != null) Text('${fmtBytes(numOf(cap['usedKb']) * 1024)} ${tr('de', 'of')} ${fmtBytes(numOf(cap['totalKb']) * 1024)}', style: small),
                     ],
                   ),
-                  if (disks.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Sem dados dos discos.', style: small)),
+                  if (disks.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('Sem dados dos discos.', 'No disk data.'), style: small)),
                   for (final x in disks) ...[
                     const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(child: Text('${str(x['name'])} · ${str(x['kind'])}', style: const TextStyle(fontSize: 12))),
                         Text([
-                          if (x['usedKb'] != null) '${fmtBytes(numOf(x['usedKb']) * 1024)} de ${fmtBytes(numOf(x['sizeKb']) * 1024)}' else fmtBytes(numOf(x['sizeKb']) * 1024),
+                          if (x['usedKb'] != null) '${fmtBytes(numOf(x['usedKb']) * 1024)} ${tr('de', 'of')} ${fmtBytes(numOf(x['sizeKb']) * 1024)}' else fmtBytes(numOf(x['sizeKb']) * 1024),
                           if (numOf(x['temp']) > 0) '${numOf(x['temp']).toInt()} °C',
                         ].join(' · '), style: small),
                       ],
@@ -321,7 +322,7 @@ class UnraidScreen extends StatelessWidget {
                 ],
               ),
             ),
-            SectionLabel('Docker · $running de ${containers.length} a correr'),
+            SectionLabel(tr('Docker · $running de ${containers.length} a correr', 'Docker · $running of ${containers.length} running')),
             for (final c in containers)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -337,18 +338,18 @@ class UnraidScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(str(c['name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
-                            Text(c['running'] == true ? str(c['status']) : 'Parado', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: C.muted)),
+                            Text(c['running'] == true ? str(c['status']) : tr('Parado', 'Stopped'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: C.muted)),
                           ],
                         ),
                       ),
                       TextButton(
                         onPressed: () async {
                           final stop = c['running'] == true;
-                          if (stop && !await confirm(context, 'Parar ${c['name']}?', 'O contentor deixa de responder até o voltares a iniciar.', 'Parar')) return;
+                          if (stop && !await confirm(context, tr('Parar ${c['name']}?', 'Stop ${c['name']}?'), tr('O contentor deixa de responder até o voltares a iniciar.', 'The container stops responding until you start it again.'), tr('Parar', 'Stop'))) return;
                           if (!context.mounted) return;
-                          if (await act(context, () => Api.post('/api/unraid/action', {'action': stop ? 'stop' : 'start', 'id': c['id']}), stop ? 'Parado' : 'Iniciado')) reload();
+                          if (await act(context, () => Api.post('/api/unraid/action', {'action': stop ? 'stop' : 'start', 'id': c['id']}), stop ? tr('Parado', 'Stopped') : tr('Iniciado', 'Started'))) reload();
                         },
-                        child: Text(c['running'] == true ? 'Parar' : 'Iniciar', style: const TextStyle(fontWeight: FontWeight.w600)),
+                        child: Text(c['running'] == true ? tr('Parar', 'Stop') : tr('Iniciar', 'Start'), style: const TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ],
                   ),

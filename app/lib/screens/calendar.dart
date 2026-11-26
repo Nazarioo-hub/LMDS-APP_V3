@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Lançamentos da semana em todas as bibliotecas (filmes, séries, música e livros).
@@ -39,12 +40,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final end = DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7);
     final days = [for (var i = 0; i < 7; i++) DateTime(_weekStart.year, _weekStart.month, _weekStart.day + i)];
     return SubPage(
-      title: 'Calendário',
-      subtitle: '${monthsLong[_weekStart.month - 1]} de ${_weekStart.year}',
+      title: tr('Calendário', 'Calendar'),
+      subtitle: Lang.english ? '${monthsLong[_weekStart.month - 1]} ${_weekStart.year}' : '${monthsLong[_weekStart.month - 1]} de ${_weekStart.year}',
       actions: [
-        RoundIcon(Icons.chevron_left_rounded, tooltip: 'Semana anterior', onTap: () => _moveWeek(-1)),
+        RoundIcon(Icons.chevron_left_rounded, tooltip: tr('Semana anterior', 'Previous week'), onTap: () => _moveWeek(-1)),
         const SizedBox(width: 6),
-        RoundIcon(Icons.chevron_right_rounded, tooltip: 'Semana seguinte', onTap: () => _moveWeek(1)),
+        RoundIcon(Icons.chevron_right_rounded, tooltip: tr('Semana seguinte', 'Next week'), onTap: () => _moveWeek(1)),
       ],
       children: [
         Loader<List<dynamic>>(
@@ -99,7 +100,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                   ],
                 ),
-                SectionLabel('${today.isEmpty ? 'Sem lançamentos' : '${today.length} lançamentos'} · ${weekdaysLong[_day.weekday - 1].toLowerCase()}, ${_day.day} de ${monthsLong[_day.month - 1]}'),
+                SectionLabel(Lang.english
+                    ? '${today.isEmpty ? 'No releases' : (today.length == 1 ? '1 release' : '${today.length} releases')} · ${weekdaysLong[_day.weekday - 1]}, ${monthsLong[_day.month - 1]} ${_day.day}'
+                    : '${today.isEmpty ? 'Sem lançamentos' : '${today.length} lançamentos'} · ${weekdaysLong[_day.weekday - 1].toLowerCase()}, ${_day.day} de ${monthsLong[_day.month - 1]}'),
                 for (final e in today)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -122,7 +125,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                           const SizedBox(width: 8),
                           Tag(
-                            e['hasFile'] == true ? 'Na biblioteca' : (e['monitored'] == true ? 'Monitorizado' : 'Por monitorizar'),
+                            e['hasFile'] == true ? tr('Na biblioteca', 'In library') : (e['monitored'] == true ? tr('Monitorizado', 'Monitored') : tr('Por monitorizar', 'Unmonitored')),
                             color: e['hasFile'] == true ? C.green : (e['monitored'] == true ? (_typeColor[str(e['service'])] ?? C.accent) : C.muted),
                           ),
                         ],
@@ -130,7 +133,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                 if (all.isNotEmpty) ...[
-                  const SectionLabel('Toda a semana'),
+                  SectionLabel(tr('Toda a semana', 'All week')),
                   for (final e in all)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 5),

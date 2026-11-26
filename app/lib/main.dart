@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'config.dart';
+import 'i18n.dart';
 import 'screens/dashboard.dart';
 import 'screens/downloads.dart';
 import 'screens/library.dart';
@@ -22,6 +23,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Prefs.load();
+  Lang.apply();
   await Api.load();
   runApp(const LmdsApp());
 }
@@ -61,7 +63,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   DateTime? _leftAt;
 
   static const _icons = [Icons.dashboard_rounded, Icons.video_library_rounded, Icons.download_rounded, Icons.search_rounded, Icons.dns_rounded];
-  static const _labels = ['Painel', 'Biblioteca', 'Downloads', 'Pesquisa', 'Serviços'];
+  static List<String> get _labels => [tr('Painel', 'Dashboard'), tr('Biblioteca', 'Library'), 'Downloads', tr('Pesquisa', 'Search'), tr('Serviços', 'Services')];
 
   @override
   void initState() {
@@ -110,7 +112,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Future<void> _unlock() async {
     try {
       final ok = await LocalAuthentication().authenticate(
-        localizedReason: 'Desbloquear o LMDS',
+        localizedReason: tr('Desbloquear o LMDS', 'Unlock LMDS'),
         options: const AuthenticationOptions(stickyAuth: true),
       );
       if (ok && mounted) setState(() => _locked = false);
@@ -180,8 +182,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   Future<void> _askExit() async {
-    final leave = await confirm(context, 'Sair do LMDS?',
-        'Os downloads em curso continuam no servidor. A tua sessão fica guardada para a próxima vez.', 'Sair');
+    final leave = await confirm(context, tr('Sair do LMDS?', 'Exit LMDS?'),
+        tr('Os downloads em curso continuam no servidor. A tua sessão fica guardada para a próxima vez.', 'Ongoing downloads keep running on the server. Your session stays saved for next time.'),
+        tr('Sair', 'Exit'));
     if (leave) SystemNavigator.pop();
   }
 
@@ -203,9 +206,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.lock_outline_rounded, size: 48, color: C.accent),
               const SizedBox(height: 14),
-              Text('LMDS bloqueado', style: heading(22)),
+              Text(tr('LMDS bloqueado', 'LMDS locked'), style: heading(22)),
               const SizedBox(height: 18),
-              FilledButton(onPressed: _unlock, child: const Text('Desbloquear')),
+              FilledButton(onPressed: _unlock, child: Text(tr('Desbloquear', 'Unlock'))),
             ],
           ),
         ),
@@ -251,7 +254,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                             child: Semantics(
                               selected: i == _tab,
                               button: true,
-                              label: '${_labels[i]}${i == 2 && downloading ? ', downloads em curso' : ''}${i == 4 && down ? ', há serviços sem resposta' : ''}',
+                              label: '${_labels[i]}${i == 2 && downloading ? tr(', downloads em curso', ', downloads in progress') : ''}${i == 4 && down ? tr(', há serviços sem resposta', ', some services are not responding') : ''}',
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(22),
                                 onTap: () => _select(i),
@@ -336,15 +339,15 @@ Future<bool> checkForUpdate(BuildContext context, {bool manual = false}) async {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(child: Text('Nova versão ${tag.replaceFirst('v', '')}', style: heading(22))),
-                  Text('tens a ${info.version}', style: small),
+                  Expanded(child: Text(tr('Nova versão ${tag.replaceFirst('v', '')}', 'New version ${tag.replaceFirst('v', '')}'), style: heading(22))),
+                  Text(tr('tens a ${info.version}', 'you have ${info.version}'), style: small),
                 ],
               ),
               const SizedBox(height: 12),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 180),
                 child: SingleChildScrollView(
-                  child: Text(str(rel['body']).trim().isEmpty ? 'Sem notas para esta versão.' : str(rel['body']).trim(),
+                  child: Text(str(rel['body']).trim().isEmpty ? tr('Sem notas para esta versão.', 'No notes for this version.') : str(rel['body']).trim(),
                       style: const TextStyle(color: Color(0xFFB4BAC5), height: 1.5)),
                 ),
               ),
@@ -357,7 +360,7 @@ Future<bool> checkForUpdate(BuildContext context, {bool manual = false}) async {
                         Prefs.skippedVersion = tag;
                         Navigator.pop(c);
                       },
-                      child: const Text('Mais tarde'),
+                      child: Text(tr('Mais tarde', 'Later')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -367,7 +370,7 @@ Future<bool> checkForUpdate(BuildContext context, {bool manual = false}) async {
                         Navigator.pop(c);
                         launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
                       },
-                      child: const Text('Atualizar agora'),
+                      child: Text(tr('Atualizar agora', 'Update now')),
                     ),
                   ),
                 ],

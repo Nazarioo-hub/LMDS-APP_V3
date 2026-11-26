@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Quem está a ver o quê (Tautulli) e pedidos por aprovar (Overseerr).
@@ -50,15 +51,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
           children: [
             Row(
               children: [
-                _stat('Hoje', d['playsToday'] == null ? '—' : '${numOf(d['playsToday']).toInt()}', 'reprod.'),
+                _stat(tr('Hoje', 'Today'), d['playsToday'] == null ? '—' : '${numOf(d['playsToday']).toInt()}', tr('reprod.', 'plays')),
                 const SizedBox(width: 8),
-                _stat('Largura de banda', (numOf(d['bandwidth']) / 1000).toStringAsFixed(1).replaceAll('.', ','), 'Mbps'),
+                _stat(tr('Largura de banda', 'Bandwidth'), (numOf(d['bandwidth']) / 1000).toStringAsFixed(1).replaceAll('.', ','), 'Mbps'),
                 const SizedBox(width: 8),
-                _stat('Sessões', '${sessions.length}', 'ativas'),
+                _stat(tr('Sessões', 'Sessions'), '${sessions.length}', tr('ativas', 'active')),
               ],
             ),
-            const SectionLabel('Em reprodução'),
-            if (sessions.isEmpty) EmptyNote(d['hasSource'] == false ? 'Liga o Tautulli, Jellyfin, Emby ou Plex no painel do servidor para ver quem está a assistir.' : 'Ninguém está a ver nada neste momento.'),
+            SectionLabel(tr('Em reprodução', 'Now playing')),
+            if (sessions.isEmpty) EmptyNote(d['hasSource'] == false ? tr('Liga o Tautulli, Jellyfin, Emby ou Plex no painel do servidor para ver quem está a assistir.', 'Connect Tautulli, Jellyfin, Emby or Plex in the server dashboard to see who is watching.') : tr('Ninguém está a ver nada neste momento.', 'Nobody is watching anything right now.')),
             for (final s in sessions)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -83,7 +84,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 ),
               ),
             if (((d['recent'] as List?) ?? const []).isNotEmpty) ...[
-              const SectionLabel('Adicionados recentemente'),
+              SectionLabel(tr('Adicionados recentemente', 'Recently added')),
               for (final r in ((d['recent'] as List?) ?? const []).take(8))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
@@ -108,7 +109,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       load: () async => await Api.get('/api/requests') as List<dynamic>,
       builder: (context, data, reload) {
         final list = data.cast<Map<String, dynamic>>();
-        if (list.isEmpty) return const EmptyNote('Sem pedidos por aprovar.');
+        if (list.isEmpty) return EmptyNote(tr('Sem pedidos por aprovar.', 'No requests to approve.'));
         return Column(
           children: [
             for (final r in list)
@@ -126,16 +127,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           children: [
                             Text('${str(r['title'])}${str(r['year']).isEmpty ? '' : ' (${r['year']})'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
                             const SizedBox(height: 3),
-                            Text('${r['type'] == 'tv' ? 'Série' : 'Filme'} · ${str(r['user'])} · ${fmtDay(r['created'])} · ${str(r['source'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                            Text('${r['type'] == 'tv' ? tr('Série', 'Series') : tr('Filme', 'Movie')} · ${str(r['user'])} · ${fmtDay(r['created'])} · ${str(r['source'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
                           ],
                         ),
                       ),
-                      RoundIcon(Icons.close_rounded, tooltip: 'Recusar pedido', background: C.raised, onTap: () async {
-                        if (await act(context, () => Api.post('/api/requests/${r['id']}/decline'), 'Pedido recusado')) reload();
+                      RoundIcon(Icons.close_rounded, tooltip: tr('Recusar pedido', 'Decline request'), background: C.raised, onTap: () async {
+                        if (await act(context, () => Api.post('/api/requests/${r['id']}/decline'), tr('Pedido recusado', 'Request declined'))) reload();
                       }),
                       const SizedBox(width: 6),
-                      RoundIcon(Icons.check_rounded, tooltip: 'Aprovar pedido', background: C.accent, color: C.onAccent, onTap: () async {
-                        if (await act(context, () => Api.post('/api/requests/${r['id']}/approve'), 'Pedido aprovado')) reload();
+                      RoundIcon(Icons.check_rounded, tooltip: tr('Aprovar pedido', 'Approve request'), background: C.accent, color: C.onAccent, onTap: () async {
+                        if (await act(context, () => Api.post('/api/requests/${r['id']}/approve'), tr('Pedido aprovado', 'Request approved'))) reload();
                       }),
                     ],
                   ),
@@ -150,11 +151,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     return SubPage(
-      title: 'Atividade',
+      title: tr('Atividade', 'Activity'),
       onRefresh: () async => setState(() => _round++),
       children: [
         _streams(),
-        const SectionLabel('Pedidos por aprovar'),
+        SectionLabel(tr('Pedidos por aprovar', 'Requests to approve')),
         _requests(),
       ],
     );

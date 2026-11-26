@@ -7,6 +7,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n.dart';
+
 class ApiException implements Exception {
   ApiException(this.message, [this.status = 0]);
   final String message;
@@ -84,10 +86,10 @@ class Api {
     try {
       qr = jsonDecode(qrText) as Map<String, dynamic>;
     } catch (_) {
-      throw ApiException('Este código não é do LMDS');
+      throw ApiException(tr('Este código não é do LMDS', 'This code is not from LMDS'));
     }
     final s = clean((qr['u'] ?? '').toString());
-    if (s.isEmpty || qr['c'] == null) throw ApiException('Este código não é do LMDS');
+    if (s.isEmpty || qr['c'] == null) throw ApiException(tr('Este código não é do LMDS', 'This code is not from LMDS'));
     final data = await _raw('POST', '$s/api/pair', {'code': qr['c'], 'device': _device});
     await _open(s, data as Map<String, dynamic>);
   }
@@ -120,7 +122,7 @@ class Api {
     req.headers['Authorization'] = 'Bearer $token';
     req.headers['Accept'] = 'text/event-stream';
     final res = await _client.send(req).timeout(const Duration(seconds: 15));
-    if (res.statusCode != 200) throw ApiException('Sem avisos em tempo real', res.statusCode);
+    if (res.statusCode != 200) throw ApiException(tr('Sem avisos em tempo real', 'No real-time notices'), res.statusCode);
     return res.stream.transform(utf8.decoder).transform(const LineSplitter());
   }
 
@@ -134,9 +136,9 @@ class Api {
       return await _raw(method, base + path, body, quick);
     } on _Offline catch (e) {
       // Sem resposta no endereço atual: tenta o outro (casa / fora de casa) e fica com o que responder.
-      if (altBase.isEmpty) throw ApiException('Sem ligação ao servidor');
+      if (altBase.isEmpty) throw ApiException(tr('Sem ligação ao servidor', 'No connection to the server'));
       // Um pedido que altera dados e ficou sem resposta pode ter chegado ao servidor: repeti-lo duplicava a ação.
-      if (method != 'GET' && e.maybeDelivered) throw ApiException('O servidor demorou a responder. Confirma se a ação ficou feita antes de repetir.');
+      if (method != 'GET' && e.maybeDelivered) throw ApiException(tr('O servidor demorou a responder. Confirma se a ação ficou feita antes de repetir.', 'The server took too long to respond. Check whether the action went through before repeating it.'));
       try {
         final result = await _raw(method, altBase + path, body, const Duration(seconds: 60));
         final old = base;
@@ -146,7 +148,7 @@ class Api {
         await _store.write(key: 'altBase', value: altBase);
         return result;
       } on _Offline {
-        throw ApiException('Sem ligação ao servidor');
+        throw ApiException(tr('Sem ligação ao servidor', 'No connection to the server'));
       }
     }
   }
@@ -156,6 +158,8 @@ class Api {
     try {
       final req = http.Request(method, Uri.parse(url));
       req.headers['Accept'] = 'application/json';
+      // Os títulos do TMDB vêm no idioma da app; em português vale o idioma definido no painel.
+      if (Lang.english) req.headers['X-Lang'] = 'en-US';
       if (token.isNotEmpty) req.headers['Authorization'] = 'Bearer $token';
       if (body != null) {
         req.headers['Content-Type'] = 'application/json';
@@ -170,9 +174,9 @@ class Api {
     } on http.ClientException {
       throw _Offline(false);
     } on FormatException {
-      throw ApiException('Endereço do servidor inválido');
+      throw ApiException(tr('Endereço do servidor inválido', 'Invalid server address'));
     } on ArgumentError {
-      throw ApiException('Endereço do servidor inválido');
+      throw ApiException(tr('Endereço do servidor inválido', 'Invalid server address'));
     }
     dynamic data;
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
@@ -185,10 +189,10 @@ class Api {
     }
     if (res.statusCode == 401 && token.isNotEmpty && url.startsWith(base) && !url.contains('/api/proxy/')) {
       await logout(tellServer: false);
-      throw ApiException('A sessão terminou. Volta a ligar a app ao servidor.', 401);
+      throw ApiException(tr('A sessão terminou. Volta a ligar a app ao servidor.', 'Your session has ended. Connect the app to the server again.'), 401);
     }
     if (res.statusCode >= 400) {
-      var msg = 'Erro ${res.statusCode}';
+      var msg = '${tr('Erro', 'Error')} ${res.statusCode}';
       if (data is Map && data['error'] != null) msg = data['error'].toString();
       if (data is Map && data['message'] != null) msg = data['message'].toString();
       if (data is List && data.isNotEmpty && data.first is Map && data.first['errorMessage'] != null) {
@@ -238,6 +242,9 @@ class Prefs {
 
   static bool get biometric => _p.getBool('biometric') ?? false;
   static set biometric(bool v) => _p.setBool('biometric', v);
+
+  static String get language => _p.getString('language') ?? 'auto';
+  static set language(String v) => _p.setString('language', v);
 
   static String get skippedVersion => _p.getString('skippedVersion') ?? '';
   static set skippedVersion(String v) => _p.setString('skippedVersion', v);

@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 const _limits = [0, 1048576, 5242880, 10485760];
-const _limitLabels = ['Sem limite', '1 MB/s', '5 MB/s', '10 MB/s'];
+List<String> get _limitLabels => [tr('Sem limite', 'No limit'), '1 MB/s', '5 MB/s', '10 MB/s'];
 
 /// Fila de downloads de todos os clientes (Usenet e torrents) num só ecrã.
 class DownloadsScreen extends StatefulWidget {
@@ -93,15 +96,29 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       builder: (c) => AlertDialog(
         backgroundColor: C.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text('Adicionar por endereço', style: heading(20)),
-        content: TextField(controller: ctrl, autofocus: true, keyboardType: TextInputType.url, decoration: const InputDecoration(hintText: 'https://… ou magnet:…')),
+        title: Text(tr('Adicionar por endereço', 'Add by URL'), style: heading(20)),
+        content: TextField(controller: ctrl, autofocus: true, keyboardType: TextInputType.url, decoration: InputDecoration(hintText: tr('https://… ou magnet:…', 'https://… or magnet:…'))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar', style: TextStyle(color: C.text))),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('Adicionar')),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancelar', 'Cancel'), style: const TextStyle(color: C.text))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('Adicionar', 'Add'))),
         ],
       ),
     );
-    if (url != null && url.isNotEmpty) _do({'action': 'addUrl', 'url': url}, 'Adicionado à fila');
+    if (url != null && url.isNotEmpty) _do({'action': 'addUrl', 'url': url}, tr('Adicionado à fila', 'Added to queue'));
+  }
+
+  static const _fileClients = {'qbittorrent', 'deluge', 'transmission'};
+
+  Future<void> _addFile() async {
+    final picked = await FilePicker.pickFiles(withData: true);
+    final f = picked?.files.single;
+    if (f == null || !mounted) return;
+    final bytes = f.bytes;
+    if (!f.name.toLowerCase().endsWith('.torrent') || bytes == null) {
+      toast(context, tr('Escolhe um ficheiro .torrent.', 'Pick a .torrent file.'));
+      return;
+    }
+    _do({'action': 'addFile', 'name': f.name, 'file': base64Encode(bytes)}, tr('Adicionado à fila', 'Added to queue'));
   }
 
   void _itemMenu(Map<String, dynamic> it) {
@@ -118,7 +135,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
             ListTile(
               leading: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-              title: Text(paused ? 'Retomar' : 'Pausar'),
+              title: Text(paused ? tr('Retomar', 'Resume') : tr('Pausar', 'Pause')),
               onTap: () {
                 Navigator.pop(c);
                 _do({'action': paused ? 'resume' : 'pause', 'id': it['id']});
@@ -126,11 +143,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: C.red),
-              title: const Text('Apagar com os ficheiros', style: TextStyle(color: C.red)),
+              title: Text(tr('Apagar com os ficheiros', 'Delete with files'), style: const TextStyle(color: C.red)),
               onTap: () async {
                 Navigator.pop(c);
-                if (await confirm(context, 'Apagar este download?', 'Os ficheiros já descarregados também são apagados.', 'Apagar')) {
-                  _do({'action': 'delete', 'id': it['id']}, 'Apagado');
+                if (await confirm(context, tr('Apagar este download?', 'Delete this download?'), tr('Os ficheiros já descarregados também são apagados.', 'Files already downloaded are deleted too.'), tr('Apagar', 'Delete'))) {
+                  _do({'action': 'delete', 'id': it['id']}, tr('Apagado', 'Deleted'));
                 }
               },
             ),
@@ -143,7 +160,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   Widget _spark() {
     final max = _speeds.fold<double>(1, (a, b) => b > a ? b : a);
     return Semantics(
-      label: 'Velocidade no último minuto',
+      label: tr('Velocidade no último minuto', 'Speed over the last minute'),
       child: SizedBox(
         height: 44,
         child: Row(
@@ -163,9 +180,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     );
   }
 
-  static const _statusText = {
-    'downloading': 'A descarregar', 'paused': 'Em pausa', 'queued': 'Em espera', 'seeding': 'A semear', 'done': 'Concluído', 'error': 'Com erro',
-  };
+  static Map<String, String> get _statusText => {
+        'downloading': tr('A descarregar', 'Downloading'),
+        'paused': tr('Em pausa', 'Paused'),
+        'queued': tr('Em espera', 'Queued'),
+        'seeding': tr('A semear', 'Seeding'),
+        'done': tr('Concluído', 'Completed'),
+        'error': tr('Com erro', 'Error'),
+      };
 
   Widget _item(Map<String, dynamic> it) {
     final status = str(it['status']);
@@ -183,13 +205,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       child: Dismissible(
         key: ValueKey('dl-$_client-${it['id']}'),
         // Deslizar para a direita pausa ou retoma; para a esquerda apaga (com confirmação). O menu faz o mesmo.
-        background: hint(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, paused ? 'Retomar' : 'Pausar', Alignment.centerLeft, C.accent),
-        secondaryBackground: hint(Icons.delete_outline_rounded, 'Apagar', Alignment.centerRight, C.red),
+        background: hint(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, paused ? tr('Retomar', 'Resume') : tr('Pausar', 'Pause'), Alignment.centerLeft, C.accent),
+        secondaryBackground: hint(Icons.delete_outline_rounded, tr('Apagar', 'Delete'), Alignment.centerRight, C.red),
         confirmDismiss: (dir) async {
           if (dir == DismissDirection.startToEnd) {
             _do({'action': paused ? 'resume' : 'pause', 'id': it['id']});
-          } else if (await confirm(context, 'Apagar este download?', 'Os ficheiros já descarregados também são apagados.', 'Apagar')) {
-            _do({'action': 'delete', 'id': it['id']}, 'Apagado');
+          } else if (await confirm(context, tr('Apagar este download?', 'Delete this download?'), tr('Os ficheiros já descarregados também são apagados.', 'Files already downloaded are deleted too.'), tr('Apagar', 'Delete'))) {
+            _do({'action': 'delete', 'id': it['id']}, tr('Apagado', 'Deleted'));
           }
           return false;
         },
@@ -212,13 +234,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         child: Text('${str(it['category']).isEmpty ? '' : '${it['category']} · '}${numOf(it['progress']).toInt()}% · ${_statusText[status] ?? status}',
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
                       ),
-                      Text('${fmtBytes(numOf(it['size']) - numOf(it['left']))} de ${fmtBytes(numOf(it['size']))}${eta.isEmpty ? '' : ' · $eta'}', style: small),
+                      Text('${fmtBytes(numOf(it['size']) - numOf(it['left']))} ${tr('de', 'of')} ${fmtBytes(numOf(it['size']))}${eta.isEmpty ? '' : ' · $eta'}', style: small),
                     ],
                   ),
                 ],
               ),
             ),
-            RoundIcon(Icons.more_vert_rounded, tooltip: 'Opções: pausar ou apagar', background: C.raised, onTap: () => _itemMenu(it)),
+            RoundIcon(Icons.more_vert_rounded, tooltip: tr('Opções: pausar ou apagar', 'Options: pause or delete'), background: C.raised, onTap: () => _itemMenu(it)),
           ],
         ),
         ),
@@ -248,26 +270,30 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(d == null ? 'Usenet e torrents' : '${items.length} na fila · ${fmtBytes(left)} por descarregar', style: small),
+                    Text(d == null ? tr('Usenet e torrents', 'Usenet and torrents') : '${items.length} ${tr('na fila', 'in queue')} · ${fmtBytes(left)} ${tr('por descarregar', 'left to download')}', style: small),
                     Text('Downloads', style: heading(28)),
                   ],
                 ),
               ),
               if (d != null) ...[
-                RoundIcon(Icons.add_link_rounded, tooltip: 'Adicionar por endereço', onTap: _addUrl),
+                RoundIcon(Icons.add_link_rounded, tooltip: tr('Adicionar por endereço', 'Add by URL'), onTap: _addUrl),
                 const SizedBox(width: 8),
+                if (_fileClients.contains(_id)) ...[
+                  RoundIcon(Icons.upload_file_rounded, tooltip: tr('Adicionar ficheiro .torrent', 'Add .torrent file'), onTap: _addFile),
+                  const SizedBox(width: 8),
+                ],
                 OutlinedButton(
                   onPressed: () => _do({'action': paused ? 'resumeAll' : 'pauseAll'}),
-                  child: Text(paused ? 'Retomar tudo' : 'Pausar tudo'),
+                  child: Text(paused ? tr('Retomar tudo', 'Resume all') : tr('Pausar tudo', 'Pause all')),
                 ),
               ],
             ],
           ),
           const SizedBox(height: 12),
           if (clients == null && _error == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-          if (_error != null && d == null) EmptyNote(_error!, action: 'Tentar outra vez', onAction: _loadClients),
+          if (_error != null && d == null) EmptyNote(_error!, action: tr('Tentar outra vez', 'Try again'), onAction: _loadClients),
           if (clients != null && clients.isEmpty)
-            const EmptyNote('Nenhum cliente de downloads configurado. Ativa o SABnzbd, NZBGet ou um cliente de torrents no painel do servidor.'),
+            EmptyNote(tr('Nenhum cliente de downloads configurado. Ativa o SABnzbd, NZBGet ou um cliente de torrents no painel do servidor.', 'No download client configured. Enable SABnzbd, NZBGet or a torrent client in the server panel.')),
           if (clients != null && clients.length > 1) ...[
             PillRow(
               labels: [for (final c in clients) str(c['name'])],
@@ -299,7 +325,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(paused ? 'Em pausa' : str(d['name']), style: small),
+                            Text(paused ? tr('Em pausa', 'Paused') : str(d['name']), style: small),
                             Text(fmtSpeed(numOf(d['speed'])), style: heading(30)),
                           ],
                         ),
@@ -313,7 +339,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
-                        const Center(child: Padding(padding: EdgeInsets.only(right: 8), child: Text('Limite', style: small))),
+                        Center(child: Padding(padding: const EdgeInsets.only(right: 8), child: Text(tr('Limite', 'Limit'), style: small))),
                         for (var i = 0; i < _limits.length; i++)
                           Padding(
                             padding: const EdgeInsets.only(right: 6),
@@ -323,7 +349,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               side: BorderSide.none,
                               shape: const StadiumBorder(),
                               padding: EdgeInsets.zero,
-                              onPressed: () => _do({'action': 'setLimit', 'value': _limits[i]}, 'Limite alterado'),
+                              onPressed: () => _do({'action': 'setLimit', 'value': _limits[i]}, tr('Limite alterado', 'Limit changed')),
                             ),
                           ),
                       ],
@@ -333,10 +359,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            if (items.isEmpty) const EmptyNote('A fila está vazia.'),
+            if (items.isEmpty) EmptyNote(tr('A fila está vazia.', 'The queue is empty.')),
             for (final it in items) _item(it),
             if (history.isNotEmpty) ...[
-              const SectionLabel('Histórico recente'),
+              SectionLabel(tr('Histórico recente', 'Recent history')),
               for (final h in history)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -347,7 +373,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       children: [
                         Expanded(child: Text(str(h['name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
                         const SizedBox(width: 10),
-                        Text(h['ok'] == true ? 'Concluído · ${fmtBytes(numOf(h['size']))}' : 'Falhou',
+                        Text(h['ok'] == true ? '${tr('Concluído', 'Completed')} · ${fmtBytes(numOf(h['size']))}' : tr('Falhou', 'Failed'),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: h['ok'] == true ? C.green : C.red)),
                       ],
                     ),

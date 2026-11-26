@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Primeiro ecrã: ligar a app ao servidor por código QR ou com utilizador e palavra-passe.
@@ -66,11 +67,15 @@ class _PairScreenState extends State<PairScreen> {
               ],
             ),
             const SizedBox(height: 22),
-            Text('Ligar ao teu servidor', style: heading(28)),
+            Text(tr('Ligar ao teu servidor', 'Connect to your server'), style: heading(28)),
             const SizedBox(height: 8),
-            const Text(
-              'Abre o painel do LMDS no servidor, gera um código e aponta-lhe a câmara. '
-              'As chaves do Radarr, Sonarr e restantes serviços ficam lá, nunca neste telemóvel.',
+            Text(
+              tr(
+                'Abre o painel do LMDS no servidor, gera um código e aponta-lhe a câmara. '
+                    'As chaves do Radarr, Sonarr e restantes serviços ficam lá, nunca neste telemóvel.',
+                'Open the LMDS dashboard on the server, generate a code and point the camera at it. '
+                    'The Radarr, Sonarr and other service keys stay there, never on this phone.',
+              ),
               style: TextStyle(color: C.muted, height: 1.5),
             ),
             const SizedBox(height: 18),
@@ -89,7 +94,7 @@ class _PairScreenState extends State<PairScreen> {
                             children: [
                               const Icon(Icons.qr_code_scanner_rounded, size: 54, color: C.accent),
                               const SizedBox(height: 10),
-                              Text(_busy ? 'A ligar…' : 'Tocar para ler o código QR', style: const TextStyle(fontWeight: FontWeight.w600)),
+                              Text(_busy ? tr('A ligar…', 'Connecting…') : tr('Tocar para ler o código QR', 'Tap to scan the QR code'), style: const TextStyle(fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -101,11 +106,11 @@ class _PairScreenState extends State<PairScreen> {
               Text(_error!, style: const TextStyle(color: C.red)),
             ],
             const SizedBox(height: 18),
-            const Row(
+            Row(
               children: [
-                Expanded(child: Divider(color: C.line)),
-                Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('ou entra manualmente', style: small)),
-                Expanded(child: Divider(color: C.line)),
+                const Expanded(child: Divider(color: C.line)),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(tr('ou entra manualmente', 'or sign in manually'), style: small)),
+                const Expanded(child: Divider(color: C.line)),
               ],
             ),
             const SizedBox(height: 14),
@@ -113,26 +118,26 @@ class _PairScreenState extends State<PairScreen> {
               controller: _server,
               keyboardType: TextInputType.url,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Endereço do servidor', hintText: 'http://pc-casa:8787'),
+              decoration: InputDecoration(labelText: tr('Endereço do servidor', 'Server address'), hintText: 'http://pc-casa:8787'),
             ),
             const SizedBox(height: 10),
-            TextField(controller: _user, autocorrect: false, decoration: const InputDecoration(labelText: 'Utilizador')),
+            TextField(controller: _user, autocorrect: false, decoration: InputDecoration(labelText: tr('Utilizador', 'Username'))),
             const SizedBox(height: 10),
             TextField(
               controller: _pass,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Palavra-passe'),
+              decoration: InputDecoration(labelText: tr('Palavra-passe', 'Password')),
               onSubmitted: (_) => _run(() => Api.login(_server.text, _user.text, _pass.text)),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _busy ? null : () => _run(() => Api.login(_server.text, _user.text, _pass.text)),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: Text(_busy ? 'A ligar…' : 'Entrar'),
+              child: Text(_busy ? tr('A ligar…', 'Connecting…') : tr('Entrar', 'Sign in')),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'A app guarda só um código de sessão, que podes revogar no servidor a qualquer momento.',
+            Text(
+              tr('A app guarda só um código de sessão, que podes revogar no servidor a qualquer momento.', 'The app only stores a session token, which you can revoke on the server at any time.'),
               textAlign: TextAlign.center,
               style: small,
             ),

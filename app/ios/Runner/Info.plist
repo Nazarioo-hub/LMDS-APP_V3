@@ -70,6 +70,8 @@
 	<string>A câmara serve para ler o código QR que liga a app ao teu servidor.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>O Face ID serve para desbloquear o LMDS.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O LMDS só abre ficheiros que escolhes, como um .torrent.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>A app liga-se ao servidor LMDS na tua rede.</string>
 	<key>NSAppTransportSecurity</key>

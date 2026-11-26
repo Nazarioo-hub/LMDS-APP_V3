@@ -22,6 +22,8 @@ Abre `http://IP-DA-MAQUINA:8787` no browser:
    Opcional: o Client ID do Trakt (regista uma aplicação em trakt.tv/oauth/applications) junta as listas "a ver agora", "populares", "mais aguardados" e "mais vistos da semana".
 4. Em **Ligar um telemóvel**, gera o código QR.
 
+Pedir o código QR por um bot (opcional): define `PAIR_SECRET` no ambiente do contentor. Um programa na mesma máquina faz `POST /api/bot/paircode` com o cabeçalho `X-Pair-Secret` e recebe o QR em PNG (base64), válido 5 minutos e para uma só utilização. Sem `PAIR_SECRET`, esta rota não existe.
+
 A configuração fica num volume do Docker (`lmds-data`). Para a guardar ou mudar de máquina, usa **Cópia de segurança** no painel: o ficheiro contém as chaves, não o partilhes.
 
 ### Vens da 0.2.0?

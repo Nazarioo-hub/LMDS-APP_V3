@@ -23,7 +23,7 @@ export const TYPES = {
   tautulli: { name: 'Tautulli', kind: 'activity', auth: 'query', param: 'apikey', fields: ['url', 'apiKey'] },
   overseerr: { name: 'Overseerr', kind: 'requests', auth: 'header', header: 'X-Api-Key', fields: ['url', 'apiKey'] },
   jellyseerr: { name: 'Jellyseerr', kind: 'requests', auth: 'header', header: 'X-Api-Key', fields: ['url', 'apiKey'] },
-  jellyfin: { name: 'Jellyfin', kind: 'media', auth: 'header', header: 'X-Emby-Token', fields: ['url', 'apiKey'] },
+  jellyfin: { name: 'Jellyfin', kind: 'media', auth: 'mediabrowser', fields: ['url', 'apiKey'] },
   emby: { name: 'Emby', kind: 'media', auth: 'header', header: 'X-Emby-Token', fields: ['url', 'apiKey'] },
   plex: { name: 'Plex', kind: 'media', auth: 'query', param: 'X-Plex-Token', fields: ['url', 'apiKey'] },
   unraid: { name: 'Unraid', kind: 'server', auth: 'header', header: 'x-api-key', fields: ['url', 'apiKey'] },
@@ -73,6 +73,8 @@ export async function svcFetch(id, rest = '', opts = {}, retry = true) {
   const st = (runtime[id] ||= {});
 
   if (t.auth === 'header') headers[t.header] = svc.apiKey || '';
+  // O Jellyfin 12 deixou de aceitar o X-Emby-Token; este cabeçalho funciona desde a 10.x.
+  if (t.auth === 'mediabrowser') headers.Authorization = `MediaBrowser Token="${svc.apiKey || ''}"`;
   if (t.auth === 'query') url += (url.includes('?') ? '&' : '?') + t.param + '=' + encodeURIComponent(svc.apiKey || '');
   if ((t.auth === 'basic' || t.auth === 'transmission') && (svc.username || svc.password)) {
     headers.Authorization = 'Basic ' + Buffer.from(`${svc.username || ''}:${svc.password || ''}`).toString('base64');

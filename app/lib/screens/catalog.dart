@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import 'title.dart';
 
@@ -35,15 +36,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String? _error;
   int _request = 0;
 
-  static const _sorts = {'popular': 'Mais populares', 'rating': 'Mais bem avaliados', 'recent': 'Mais recentes'};
-  static const _sources = {
-    '': 'Catálogo TMDB',
-    'foryou': 'Para ti · com base na tua biblioteca',
-    'trakt:trending': 'Trakt · a ver agora',
-    'trakt:popular': 'Trakt · populares',
-    'trakt:anticipated': 'Trakt · mais aguardados',
-    'trakt:watched': 'Trakt · mais vistos da semana',
-  };
+  static Map<String, String> get _sorts => {
+        'popular': tr('Mais populares', 'Most popular'),
+        'rating': tr('Mais bem avaliados', 'Top rated'),
+        'recent': tr('Mais recentes', 'Most recent'),
+      };
+  static Map<String, String> get _sources => {
+        '': tr('Catálogo TMDB', 'TMDB catalogue'),
+        'foryou': tr('Para ti · com base na tua biblioteca', 'For you · based on your library'),
+        'trakt:trending': tr('Trakt · a ver agora', 'Trakt · watching now'),
+        'trakt:popular': tr('Trakt · populares', 'Trakt · popular'),
+        'trakt:anticipated': tr('Trakt · mais aguardados', 'Trakt · most anticipated'),
+        'trakt:watched': tr('Trakt · mais vistos da semana', 'Trakt · most watched this week'),
+      };
 
   @override
   void initState() {
@@ -204,14 +209,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
             padding: const EdgeInsets.only(right: 20),
             child: Row(
               children: [
-                RoundIcon(Icons.arrow_back_ios_new_rounded, tooltip: 'Voltar', onTap: () => Navigator.maybePop(context)),
+                RoundIcon(Icons.arrow_back_ios_new_rounded, tooltip: tr('Voltar', 'Back'), onTap: () => Navigator.maybePop(context)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_total > 0 ? '$_total títulos' : (_sources[_source] ?? ''), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text('Catálogo', style: heading(26)),
+                      Text(_total > 0 ? tr('$_total títulos', _total == 1 ? '1 title' : '$_total titles') : (_sources[_source] ?? ''), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(tr('Catálogo', 'Catalogue'), style: heading(26)),
                     ],
                   ),
                 ),
@@ -225,12 +230,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               controller: _search,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: _type == 'tv' ? 'Procurar uma série' : 'Procurar um filme',
+                hintText: _type == 'tv' ? tr('Procurar uma série', 'Search for a series') : tr('Procurar um filme', 'Search for a movie'),
                 prefixIcon: const Icon(Icons.search_rounded, color: C.muted),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Limpar pesquisa',
+                        tooltip: tr('Limpar pesquisa', 'Clear search'),
                         icon: const Icon(Icons.close_rounded, color: C.muted),
                         onPressed: () {
                           _search.clear();
@@ -248,7 +253,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.only(right: 20),
               children: [
-                Pill('Filmes', selected: _type == 'movie', onTap: () {
+                Pill(tr('Filmes', 'Movies'), selected: _type == 'movie', onTap: () {
                   if (_type == 'movie') return;
                   _apply(() {
                     _type = 'movie';
@@ -258,7 +263,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   _loadOptions();
                 }),
                 const SizedBox(width: 8),
-                Pill('Séries', selected: _type == 'tv', onTap: () {
+                Pill(tr('Séries', 'Series'), selected: _type == 'tv', onTap: () {
                   if (_type == 'tv') return;
                   _apply(() {
                     _type = 'tv';
@@ -269,23 +274,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 }),
                 const SizedBox(width: 8),
                 if (filtering) ...[
-                  _filterButton(genreName ?? 'Género', _genre != null, () async {
-                    final i = await _pick('Género', ['Todos', for (final g in genres) str(g['name'])], _genre == null ? 0 : genres.indexWhere((g) => g['id'] == _genre) + 1);
+                  _filterButton(genreName ?? tr('Género', 'Genre'), _genre != null, () async {
+                    final i = await _pick(tr('Género', 'Genre'), [tr('Todos', 'All'), for (final g in genres) str(g['name'])], _genre == null ? 0 : genres.indexWhere((g) => g['id'] == _genre) + 1);
                     if (i != null) _apply(() => _genre = i == 0 ? null : numOf(genres[i - 1]['id']).toInt());
                   }),
-                  _filterButton(_year == null ? 'Ano' : '$_year', _year != null, () async {
-                    final i = await _pick('Ano', ['Todos', for (final y in years) '$y'], _year == null ? 0 : years.indexOf(_year!) + 1);
+                  _filterButton(_year == null ? tr('Ano', 'Year') : '$_year', _year != null, () async {
+                    final i = await _pick(tr('Ano', 'Year'), [tr('Todos', 'All'), for (final y in years) '$y'], _year == null ? 0 : years.indexOf(_year!) + 1);
                     if (i != null) _apply(() => _year = i == 0 ? null : years[i - 1]);
                   }),
                   _filterButton(_sorts[_sort]!, _sort != 'popular', () async {
                     final keys = _sorts.keys.toList();
-                    final i = await _pick('Ordenar por', _sorts.values.toList(), keys.indexOf(_sort));
+                    final i = await _pick(tr('Ordenar por', 'Sort by'), _sorts.values.toList(), keys.indexOf(_sort));
                     if (i != null) _apply(() => _sort = keys[i]);
                   }),
                 ],
                 if (_query.isEmpty)
-                  _filterButton(_source.isEmpty ? 'Listas' : _sources[_source]!, _source.isNotEmpty, () async {
-                    final i = await _pick('Origem da lista', [for (final k in sourceKeys) _sources[k]!], sourceKeys.indexOf(_source));
+                  _filterButton(_source.isEmpty ? tr('Listas', 'Lists') : _sources[_source]!, _source.isNotEmpty, () async {
+                    final i = await _pick(tr('Origem da lista', 'List source'), [for (final k in sourceKeys) _sources[k]!], sourceKeys.indexOf(_source));
                     if (i != null) _apply(() => _source = sourceKeys[i]);
                   }),
               ],
@@ -301,7 +306,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 itemCount: providers.length + 1,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
-                  if (i == 0) return Pill('Todas as plataformas', selected: _provider == null, onTap: () => _apply(() => _provider = null));
+                  if (i == 0) return Pill(tr('Todas as plataformas', 'All platforms'), selected: _provider == null, onTap: () => _apply(() => _provider = null));
                   final p = providers[i - 1];
                   final id = numOf(p['id']).toInt();
                   return Pill(str(p['name']), selected: _provider == id, onTap: () => _apply(() => _provider = _provider == id ? null : id));
@@ -336,7 +341,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 child: Container(
                   decoration: BoxDecoration(shape: BoxShape.circle, color: has ? C.green : C.accent, border: Border.all(color: C.bg, width: 3)),
                   child: IconButton(
-                    tooltip: has ? '${m['title']} já está na biblioteca' : 'Adicionar ${m['title']}',
+                    tooltip: has ? tr('${m['title']} já está na biblioteca', '${m['title']} is already in the library') : tr('Adicionar ${m['title']}', 'Add ${m['title']}'),
                     onPressed: has ? null : () => _add(m),
                     icon: Icon(has ? Icons.check_rounded : Icons.add_rounded, color: C.onAccent, size: 20),
                     constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -349,7 +354,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
         const SizedBox(height: 6),
         Text(str(m['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-        Text(has ? 'Na tua biblioteca' : (str(m['date']).length >= 4 ? str(m['date']).substring(0, 4) : ''), maxLines: 1, style: const TextStyle(fontSize: 11, color: C.muted)),
+        Text(has ? tr('Na tua biblioteca', 'In your library') : (str(m['date']).length >= 4 ? str(m['date']).substring(0, 4) : ''), maxLines: 1, style: const TextStyle(fontSize: 11, color: C.muted)),
       ],
     );
   }
@@ -374,15 +379,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 32),
                 child: _error != null
-                    ? EmptyNote(_error!, action: 'Tentar outra vez', onAction: () {
+                    ? EmptyNote(_error!, action: tr('Tentar outra vez', 'Try again'), onAction: () {
                         setState(() => _error = null);
                         _more();
                       })
                     : _loading
                         ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
                         : (_items.isEmpty
-                            ? const EmptyNote('Nada encontrado com estes filtros. Experimenta outra plataforma ou tira um filtro.')
-                            : (done ? const EmptyNote('Chegaste ao fim da lista.') : const SizedBox(height: 24))),
+                            ? EmptyNote(tr('Nada encontrado com estes filtros. Experimenta outra plataforma ou tira um filtro.', 'Nothing found with these filters. Try another platform or remove a filter.'))
+                            : (done ? EmptyNote(tr('Chegaste ao fim da lista.', 'You have reached the end of the list.')) : const SizedBox(height: 24))),
               ),
             ),
           ],

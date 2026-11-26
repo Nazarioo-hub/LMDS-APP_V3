@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Avisos registados pelo servidor: downloads, falhas e estado dos serviços.
@@ -16,7 +17,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   int _round = 0;
   final int _seenBefore = Prefs.lastSeenEvent;
 
-  static const _labels = ['Tudo', 'Downloads', 'Erros', 'Sistema'];
+  static List<String> get _labels => [tr('Tudo', 'All'), 'Downloads', tr('Erros', 'Errors'), tr('Sistema', 'System')];
   static const _kinds = ['', 'download', 'erro', 'sistema'];
 
   Color _color(String kind) => kind == 'erro' ? C.red : (kind == 'sistema' ? C.accent : C.green);
@@ -24,8 +25,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return SubPage(
-      title: 'Notificações',
-      subtitle: 'Registadas pelo teu servidor',
+      title: tr('Notificações', 'Notifications'),
+      subtitle: tr('Registadas pelo teu servidor', 'Logged by your server'),
       onRefresh: () async => setState(() => _round++),
       children: [
         PillRow(labels: _labels, selected: _filter, onSelect: (i) => setState(() => _filter = i)),
@@ -42,7 +43,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             var list = data.cast<Map<String, dynamic>>().toList();
             if (_filter > 0) list = list.where((e) => e['kind'] == _kinds[_filter]).toList();
             if (list.isEmpty) {
-              return const EmptyNote('Sem notificações. Os avisos aparecem aqui enquanto o servidor estiver ligado.');
+              return EmptyNote(tr('Sem notificações. Os avisos aparecem aqui enquanto o servidor estiver ligado.', 'No notifications. Alerts show up here while the server is connected.'));
             }
             return Column(
               children: [

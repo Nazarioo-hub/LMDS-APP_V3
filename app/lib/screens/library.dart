@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import 'arr_detail.dart';
 import 'calendar.dart';
 
 /// O que muda entre Radarr, Sonarr, Lidarr e Readarr; o resto do código é comum aos quatro.
 class ArrDef {
-  const ArrDef(this.svc, this.label, this.api, this.entity, this.nameKey, this.missingCmd, this.missingKey, this.include);
+  const ArrDef(this.svc, this.ptLabel, this.enLabel, this.api, this.entity, this.nameKey, this.missingCmd, this.missingKey, this.include);
   final String svc;
-  final String label;
+  final String ptLabel;
+  final String enLabel;
   final String api;
   final String entity;
   final String nameKey;
   final String missingCmd;
   final String missingKey;
   final String include;
+
+  String get label => tr(ptLabel, enLabel);
 
   String path(String rest) => Api.px(svc, '$api$rest');
 
@@ -37,10 +41,10 @@ class ArrDef {
 }
 
 const arrDefs = [
-  ArrDef('radarr', 'Filmes', '/api/v3', 'movie', 'title', 'MoviesSearch', 'movieIds', ''),
-  ArrDef('sonarr', 'Séries', '/api/v3', 'series', 'title', 'EpisodeSearch', 'episodeIds', '&includeSeries=true'),
-  ArrDef('lidarr', 'Música', '/api/v1', 'artist', 'artistName', 'AlbumSearch', 'albumIds', '&includeArtist=true'),
-  ArrDef('readarr', 'Livros', '/api/v1', 'author', 'authorName', 'BookSearch', 'bookIds', '&includeAuthor=true'),
+  ArrDef('radarr', 'Filmes', 'Movies', '/api/v3', 'movie', 'title', 'MoviesSearch', 'movieIds', ''),
+  ArrDef('sonarr', 'Séries', 'Series', '/api/v3', 'series', 'title', 'EpisodeSearch', 'episodeIds', '&includeSeries=true'),
+  ArrDef('lidarr', 'Música', 'Music', '/api/v1', 'artist', 'artistName', 'AlbumSearch', 'albumIds', '&includeArtist=true'),
+  ArrDef('readarr', 'Livros', 'Books', '/api/v1', 'author', 'authorName', 'BookSearch', 'bookIds', '&includeAuthor=true'),
 ];
 
 /// Sobe sempre que a biblioteca muda noutro ecrã, para a grelha se atualizar.
@@ -67,10 +71,10 @@ String? posterOf(dynamic item) {
   switch (def.svc) {
     case 'radarr':
       if (m['hasFile'] == true) return ('OK', C.green);
-      return m['monitored'] == true ? ('Em falta', C.red) : ('Parado', C.muted);
+      return m['monitored'] == true ? (tr('Em falta', 'Missing'), C.red) : (tr('Parado', 'Paused'), C.muted);
     case 'sonarr':
       final have = numOf(st['episodeFileCount']), all = numOf(st['episodeCount']);
-      if (all > 0 && have >= all) return (m['status'] == 'continuing' ? 'A sair' : 'OK', m['status'] == 'continuing' ? C.accent : C.green);
+      if (all > 0 && have >= all) return (m['status'] == 'continuing' ? tr('A sair', 'Airing') : 'OK', m['status'] == 'continuing' ? C.accent : C.green);
       return ('${have.toInt()}/${all.toInt()}', C.red);
     case 'lidarr':
       final have = numOf(st['trackFileCount']), all = numOf(st['trackCount']);
@@ -88,11 +92,11 @@ String arrInfo(ArrDef def, Map<String, dynamic> m) {
       final quality = (((m['movieFile'] as Map?)?['quality'] as Map?)?['quality'] as Map?)?['name'];
       return [str(m['year']), if (quality != null) str(quality), if (numOf(m['sizeOnDisk']) > 0) fmtBytes(numOf(m['sizeOnDisk']))].join(' · ');
     case 'sonarr':
-      return '${numOf(st['seasonCount']).toInt()} temp. · ${fmtBytes(numOf(st['sizeOnDisk']))}';
+      return '${numOf(st['seasonCount']).toInt()} ${tr('temp.', 'seasons')} · ${fmtBytes(numOf(st['sizeOnDisk']))}';
     case 'lidarr':
-      return '${numOf(st['albumCount']).toInt()} álbuns · ${fmtBytes(numOf(st['sizeOnDisk']))}';
+      return '${numOf(st['albumCount']).toInt()} ${tr('álbuns', 'albums')} · ${fmtBytes(numOf(st['sizeOnDisk']))}';
     default:
-      return '${numOf(st['bookCount']).toInt()} livros · ${fmtBytes(numOf(st['sizeOnDisk']))}';
+      return '${numOf(st['bookCount']).toInt()} ${tr('livros', 'books')} · ${fmtBytes(numOf(st['sizeOnDisk']))}';
   }
 }
 
@@ -137,7 +141,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         items.sort((a, b) => str(a['sortTitle'] ?? def.name(a)).toLowerCase().compareTo(str(b['sortTitle'] ?? def.name(b)).toLowerCase()));
         if (_filter.isNotEmpty) items = items.where((m) => def.name(m).toLowerCase().contains(_filter.toLowerCase())).toList();
         if (items.isEmpty) {
-          return EmptyNote(_filter.isEmpty ? 'A biblioteca está vazia. Usa o botão + para adicionar.' : 'Nada encontrado para "$_filter".');
+          return EmptyNote(_filter.isEmpty ? tr('A biblioteca está vazia. Usa o botão + para adicionar.', 'The library is empty. Use the + button to add.') : tr('Nada encontrado para "$_filter".', 'Nothing found for "$_filter".'));
         }
         return RefreshIndicator(
           color: C.accent,
@@ -172,7 +176,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _missingTitle(Map<String, dynamic> r) {
     switch (def.svc) {
       case 'sonarr':
-        return '${str((r['series'] as Map?)?['title'])} · T${r['seasonNumber']} E${r['episodeNumber']}';
+        return '${str((r['series'] as Map?)?['title'])} · ${tr('T', 'S')}${r['seasonNumber']} E${r['episodeNumber']}';
       case 'lidarr':
         return '${str((r['artist'] as Map?)?['artistName'])} · ${str(r['title'])}';
       case 'readarr':
@@ -188,7 +192,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       load: () async => await Api.get(def.path('/wanted/missing?page=1&pageSize=50${def.include}')) as Map<String, dynamic>,
       builder: (context, data, reload) {
         final records = ((data['records'] as List?) ?? const []).cast<Map<String, dynamic>>();
-        if (records.isEmpty) return const EmptyNote('Nada em falta. Está tudo na biblioteca.');
+        if (records.isEmpty) return EmptyNote(tr('Nada em falta. Está tudo na biblioteca.', 'Nothing missing. Everything is in the library.'));
         return RefreshIndicator(
           color: C.accent,
           backgroundColor: C.raised,
@@ -213,8 +217,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ],
                       ),
                     ),
-                    RoundIcon(Icons.search_rounded, tooltip: 'Procurar agora', color: C.accent, background: C.raised,
-                        onTap: () => act(context, () => Api.post(def.path('/command'), {'name': def.missingCmd, def.missingKey: [r['id']]}), 'Pesquisa iniciada')),
+                    RoundIcon(Icons.search_rounded, tooltip: tr('Procurar agora', 'Search now'), color: C.accent, background: C.raised,
+                        onTap: () => act(context, () => Api.post(def.path('/command'), {'name': def.missingCmd, def.missingKey: [r['id']]}), tr('Pesquisa iniciada', 'Search started'))),
                   ],
                 ),
               );
@@ -232,7 +236,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       load: () async => await Api.get(def.path('/queue?page=1&pageSize=50')) as Map<String, dynamic>,
       builder: (context, data, reload) {
         final records = ((data['records'] as List?) ?? const []).cast<Map<String, dynamic>>();
-        if (records.isEmpty) return const EmptyNote('A fila está vazia.');
+        if (records.isEmpty) return EmptyNote(tr('A fila está vazia.', 'The queue is empty.'));
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, navSpace),
           itemCount: records.length,
@@ -257,10 +261,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ],
                     ),
                   ),
-                  RoundIcon(Icons.close_rounded, tooltip: 'Remover da fila', background: C.raised, onTap: () async {
-                    if (!await confirm(context, 'Remover da fila?', 'O download também é removido do cliente.', 'Remover')) return;
+                  RoundIcon(Icons.close_rounded, tooltip: tr('Remover da fila', 'Remove from queue'), background: C.raised, onTap: () async {
+                    if (!await confirm(context, tr('Remover da fila?', 'Remove from queue?'), tr('O download também é removido do cliente.', 'The download is also removed from the client.'), tr('Remover', 'Remove'))) return;
                     if (!context.mounted) return;
-                    if (await act(context, () => Api.delete(def.path('/queue/${r['id']}?removeFromClient=true&blocklist=false')), 'Removido')) reload();
+                    if (await act(context, () => Api.delete(def.path('/queue/${r['id']}?removeFromClient=true&blocklist=false')), tr('Removido', 'Removed'))) reload();
                   }),
                 ],
               ),
@@ -284,23 +288,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: _searching
                     ? TextField(
                         autofocus: true,
-                        decoration: InputDecoration(hintText: 'Filtrar ${def.label.toLowerCase()}'),
+                        decoration: InputDecoration(hintText: tr('Filtrar ${def.label.toLowerCase()}', 'Filter ${def.label.toLowerCase()}')),
                         onChanged: (v) => setState(() => _filter = v.trim()),
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [Text(def.svc[0].toUpperCase() + def.svc.substring(1), style: small), Text('Biblioteca', style: heading(28))],
+                        children: [Text(def.svc[0].toUpperCase() + def.svc.substring(1), style: small), Text(tr('Biblioteca', 'Library'), style: heading(28))],
                       ),
               ),
               const SizedBox(width: 8),
-              RoundIcon(_searching ? Icons.close_rounded : Icons.filter_list_rounded, tooltip: _searching ? 'Fechar filtro' : 'Filtrar', onTap: () {
+              RoundIcon(_searching ? Icons.close_rounded : Icons.filter_list_rounded, tooltip: _searching ? tr('Fechar filtro', 'Close filter') : tr('Filtrar', 'Filter'), onTap: () {
                 setState(() {
                   _searching = !_searching;
                   _filter = '';
                 });
               }),
               const SizedBox(width: 8),
-              RoundIcon(Icons.add_rounded, tooltip: 'Adicionar à biblioteca', color: C.onAccent, background: C.accent, onTap: () => push(context, AddScreen(def: def))),
+              RoundIcon(Icons.add_rounded, tooltip: tr('Adicionar à biblioteca', 'Add to library'), color: C.onAccent, background: C.accent, onTap: () => push(context, AddScreen(def: def))),
             ],
           ),
         ),
@@ -322,11 +326,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: [
               for (var i = 0; i < 3; i++) ...[
-                Pill(const ['Todos', 'Em falta', 'Fila'][i], selected: _view == i, onTap: () => setState(() => _view = i)),
+                Pill([tr('Todos', 'All'), tr('Em falta', 'Missing'), tr('Fila', 'Queue')][i], selected: _view == i, onTap: () => setState(() => _view = i)),
                 const SizedBox(width: 8),
               ],
               ActionChip(
-                label: const Text('Calendário', style: TextStyle(color: C.accent, fontWeight: FontWeight.w600, fontSize: 13)),
+                label: Text(tr('Calendário', 'Calendar'), style: const TextStyle(color: C.accent, fontWeight: FontWeight.w600, fontSize: 13)),
                 backgroundColor: C.accentSoft,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
