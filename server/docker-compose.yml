@@ -1,0 +1,21 @@
+services:
+  lmds:
+    build: .
+    image: lmds:0.3.0
+    container_name: lmds
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      # Volume gerido pelo Docker: fica com as permissões certas em qualquer sistema.
+      - lmds-data:/data
+    environment:
+      - TZ=Europe/Lisbon
+      # Opcional: cria a conta de administrador no primeiro arranque, sem código de instalação.
+      # - ADMIN_USER=hugo
+      # - ADMIN_PASS=uma-palavra-passe-longa
+      # Opcional: põe 1 se o servidor estiver atrás de um reverse proxy teu.
+      # - TRUST_PROXY=1
+
+volumes:
+  lmds-data:

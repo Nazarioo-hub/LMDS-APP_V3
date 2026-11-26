@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LMDS · painel do servidor</title>
+<style>
+:root{--bg:#0A0B0E;--card:#15171C;--line:#2D323D;--text:#ECEEF2;--muted:#9AA1AD;--accent:#F2A33A;--ok:#5FD08A;--bad:#FFB4A8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 12px}
+p{margin:0 0 12px;color:var(--muted)}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.grid .card{margin:0}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=password],input[type=url],select{width:100%;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0F1115;color:var(--text);font:inherit}
+button{height:42px;padding:0 16px;border-radius:21px;border:1px solid var(--line);background:#20242D;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#17130A}
+button:hover{filter:brightness(1.12)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.dot{display:inline-block;width:9px;height:9px;border-radius:5px;background:#4A5060;margin-right:8px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.msg{font-size:13px;margin-top:8px;min-height:18px;color:var(--muted)}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-top:1px solid var(--line)}
+.wrap{overflow-x:auto}
+img.qr{display:block;border-radius:12px;background:#fff;max-width:100%}
+a{color:var(--accent);font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>LMDS</h1>
+<p id="sub">Servidor que guarda as chaves API e serve a app.</p>
+
+<section id="gate" class="card" hidden>
+<h2 id="gateTitle" style="margin-top:0">Entrar</h2>
+<p id="gateText"></p>
+<label for="gUser">Utilizador</label><input id="gUser" type="text" autocomplete="username">
+<label for="gPass">Palavra-passe</label><input id="gPass" type="password" autocomplete="current-password">
+<div id="gCodeBox" hidden><label for="gCode">Código de instalação (aparece nos registos: docker logs lmds)</label><input id="gCode" type="text" autocomplete="off"></div>
+<div class="row" style="margin-top:14px"><button class="main" id="gBtn">Entrar</button></div>
+<div class="msg bad" id="gMsg"></div>
+</section>
+
+<div id="panel" hidden>
+<h2>Ligar um telemóvel</h2>
+<div class="card">
+<p>Gera um código e aponta-lhe a câmara na app. Vale 5 minutos e só pode ser usado uma vez.</p>
+<div class="row"><select id="pairUser" style="max-width:220px" aria-label="Utilizador para o código"></select><button class="main" id="pairBtn">Gerar código QR</button></div>
+<div id="pairOut" hidden style="margin-top:14px"><img class="qr" id="pairImg" alt="Código QR de emparelhamento" width="260" height="260"><div class="msg" id="pairMsg"></div></div>
+</div>
+
+<h2>Serviços</h2>
+<p>As chaves ficam guardadas neste servidor. Deixa um campo secreto vazio para manter o valor atual.</p>
+<div class="grid" id="services"></div>
+
+<h2>Definições</h2>
+<div class="card">
+<label for="sUrl">Endereço público do servidor (o que a app usa, por exemplo o nome Tailscale)</label><input id="sUrl" type="url" placeholder="http://pc-casa.tailnet.ts.net:8787">
+<label for="sTmdb">Chave do TMDB, para a galeria de novidades <span id="tmdbState"></span></label><input id="sTmdb" type="password" placeholder="deixa vazio para manter" autocomplete="off">
+<label for="sTrakt">Client ID do Trakt, opcional: junta as listas de tendências, populares e mais aguardados <span id="traktState"></span></label><input id="sTrakt" type="password" placeholder="deixa vazio para manter" autocomplete="off">
+<div class="row"><div style="flex:1;min-width:120px"><label for="sRegion">País (define as plataformas de streaming mostradas)</label><input id="sRegion" type="text" maxlength="2"></div><div style="flex:1;min-width:120px"><label for="sLang">Idioma</label><input id="sLang" type="text" maxlength="5"></div></div>
+<label for="sOmdb">Chave do OMDb, opcional: junta as notas do IMDb, Rotten Tomatoes e Metacritic à ficha de cada título <span id="omdbState"></span></label><input id="sOmdb" type="password" placeholder="deixa vazio para manter" autocomplete="off">
+<div class="row" style="margin-top:14px"><button class="main" id="sBtn">Guardar definições</button></div><div class="msg" id="sMsg"></div>
+</div>
+
+<h2>Avisos</h2>
+<div class="card">
+<p>Para os avisos chegarem no instante, cola este endereço em Radarr, Sonarr, Lidarr e Readarr (Settings › Connect › Webhook) e no Overseerr. Sem isto, o servidor vai verificando de minuto a minuto.</p>
+<input id="hookUrl" type="text" readonly aria-label="Endereço do webhook">
+<label for="cNtfy">Avisos com a app fechada por ntfy: endereço completo do tópico (por exemplo https://ntfy.sh/o-teu-topico-secreto)</label><input id="cNtfy" type="url">
+<div class="row"><div style="flex:2;min-width:160px"><label for="cTgToken">Telegram: token do bot <span id="tgState"></span></label><input id="cTgToken" type="password" placeholder="deixa vazio para manter" autocomplete="off"></div><div style="flex:1;min-width:120px"><label for="cTgChat">Telegram: id da conversa</label><input id="cTgChat" type="text"></div></div>
+<div class="row" style="margin-top:14px"><button class="main" id="cBtn">Guardar avisos</button><button id="cTest">Enviar teste</button></div><div class="msg" id="cMsg"></div>
+</div>
+
+<h2>Automação</h2>
+<div class="card">
+<label style="font-size:15px;color:var(--text)"><input type="checkbox" id="aStream"> Pausar downloads enquanto alguém está a ver (Tautulli, Jellyfin, Emby ou Plex)</label>
+<label style="font-size:15px;color:var(--text)"><input type="checkbox" id="aRetry"> Voltar a procurar downloads que falharam (bloqueia o resultado mau, até 2 tentativas)</label>
+<label style="font-size:15px;color:var(--text)"><input type="checkbox" id="aSched"> Limitar a velocidade por horário</label>
+<div class="row"><div style="flex:1;min-width:90px"><label for="aFrom">Das (hora)</label><input id="aFrom" type="text" inputmode="numeric"></div><div style="flex:1;min-width:90px"><label for="aTo">Às (hora)</label><input id="aTo" type="text" inputmode="numeric"></div><div style="flex:1;min-width:90px"><label for="aLimit">Limite (MB/s)</label><input id="aLimit" type="text" inputmode="numeric"></div></div>
+<div class="row" style="margin-top:14px"><button class="main" id="aBtn">Guardar automação</button></div><div class="msg" id="aMsg"></div>
+</div>
+
+<h2>Utilizadores</h2>
+<div class="card"><div class="wrap"><table id="users"></table></div>
+<div class="row" style="margin-top:12px"><input id="uName" type="text" placeholder="novo utilizador" style="max-width:200px" aria-label="Nome do novo utilizador"><input id="uPass" type="password" placeholder="palavra-passe (8+)" style="max-width:200px" aria-label="Palavra-passe do novo utilizador" autocomplete="new-password">
+<select id="uRole" style="max-width:190px" aria-label="Papel do novo utilizador"><option value="view">Consulta (só pede)</option><option value="manage">Gestor</option><option value="admin">Administrador</option></select><button id="uBtn">Adicionar</button></div>
+<p style="margin-top:10px">Consulta: vê tudo e pede títulos, que um gestor aprova. Gestor: adiciona, apaga e controla downloads. Administrador: também mexe neste painel.</p><div class="msg" id="uMsg"></div></div>
+
+<h2>Sessões ativas</h2>
+<div class="card"><div class="wrap"><table id="sessions"></table></div></div>
+
+<h2>Cópia de segurança</h2>
+<div class="card"><p>O ficheiro inclui todas as chaves e contas: guarda-o num sítio seguro.</p>
+<div class="row"><button id="bExport">Exportar configuração</button><a id="bLink" hidden download="lmds-backup.json">Guardar ficheiro</a><input type="file" id="bFile" accept="application/json" aria-label="Ficheiro de cópia de segurança para repor"><button id="bImport">Repor a partir do ficheiro</button></div><div class="msg" id="bMsg"></div></div>
+
+<h2>Registo de atividade</h2>
+<div class="card"><div class="wrap"><table id="audit"></table></div></div>
+<div class="row"><button id="outBtn">Terminar sessão no painel</button></div>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = sessionStorage.getItem('lmds') || '';
+let setup = false;
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && token) { token = ''; sessionStorage.removeItem('lmds'); start(); }
+  if (!res.ok) throw new Error(data.error || 'Erro ' + res.status);
+  return data;
+}
+function say(el, text, kind) { el.textContent = text; el.className = 'msg ' + (kind || ''); }
+
+async function start() {
+  const st = await api('GET', '/api/state');
+  setup = st.needsSetup;
+  if (token) { try { const me = await api('GET', '/api/me'); if (me.admin) return showPanel(); say($('gMsg'), 'Esta conta não é de administrador.', 'bad'); } catch (e) {} }
+  $('panel').hidden = true; $('gate').hidden = false;
+  $('gateTitle').textContent = setup ? 'Criar a conta de administrador' : 'Entrar';
+  $('gateText').textContent = setup ? 'Primeira utilização: escolhe o utilizador e a palavra-passe (8 ou mais caracteres).' : 'Entra com uma conta de administrador.';
+  $('gBtn').textContent = setup ? 'Criar conta' : 'Entrar';
+  $('gCodeBox').hidden = !setup;
+}
+
+$('gBtn').onclick = async () => {
+  try {
+    const user = $('gUser').value, pass = $('gPass').value;
+    if (setup) await api('POST', '/api/setup', { user, pass, code: $('gCode').value });
+    const r = await api('POST', '/api/login', { user, pass, device: 'Painel web', panel: true });
+    token = r.token; sessionStorage.setItem('lmds', token); $('gPass').value = ''; say($('gMsg'), '');
+    start();
+  } catch (e) { say($('gMsg'), e.message, 'bad'); }
+};
+
+const LABELS = { url: 'Endereço', apiKey: 'Chave API', username: 'Utilizador', password: 'Palavra-passe' };
+const HINTS = { rtorrent: 'Endereço completo do XML-RPC, por exemplo http://ip/RPC2', unraid: 'Chave criada em Definições > API Keys do Unraid' };
+
+async function showPanel() {
+  $('gate').hidden = true; $('panel').hidden = false;
+  const c = await api('GET', '/api/admin/config');
+  $('sub').textContent = 'Versão ' + c.version + ' · ' + c.services.filter((s) => s.enabled).length + ' serviços ativos';
+  $('sUrl').value = c.publicUrl; $('sRegion').value = c.region; $('sLang').value = c.language;
+  $('tmdbState').textContent = c.hasTmdbKey ? '(guardada)' : '(em falta)';
+  $('omdbState').textContent = c.hasOmdbKey ? '(guardada)' : '(não definida)';
+  $('hookUrl').value = c.hookUrl; $('cNtfy').value = c.channels.ntfyUrl; $('cTgChat').value = c.channels.telegramChat;
+  $('tgState').textContent = c.channels.hasTelegramToken ? '(guardado)' : '';
+  $('aStream').checked = c.automation.pauseOnStream; $('aRetry').checked = c.automation.retryFailed; $('aSched').checked = c.automation.schedule.on;
+  $('aFrom').value = c.automation.schedule.from; $('aTo').value = c.automation.schedule.to; $('aLimit').value = c.automation.schedule.limitMb;
+  api('GET', '/api/admin/audit').then((list) => { $('audit').innerHTML = list.slice(0, 60).map((a) => `<tr><td>${new Date(a.time).toLocaleString('pt-PT')}</td><td>${esc(a.user)}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join(''); }).catch(() => {});
+  $('traktState').textContent = c.hasTraktKey ? '(guardado)' : '(não definido)';
+  $('pairUser').innerHTML = c.users.map((u) => `<option>${esc(u.name)}</option>`).join('');
+  $('services').innerHTML = c.services.map((s) => `
+    <div class="card" data-id="${s.id}">
+      <div class="row between"><strong><span class="dot" id="dot-${s.id}"></span>${esc(s.name)}</strong>
+      <label style="margin:0;font-size:13px"><input type="checkbox" data-f="enabled" ${s.enabled ? 'checked' : ''}> ativo</label></div>
+      ${s.fields.map((f) => `<label for="${s.id}-${f}">${LABELS[f]}${(f === 'apiKey' && s.hasApiKey) || (f === 'password' && s.hasPassword) ? ' (guardada)' : ''}</label>
+        <input id="${s.id}-${f}" data-f="${f}" type="${f === 'apiKey' || f === 'password' ? 'password' : 'text'}" autocomplete="off"
+        value="${f === 'url' ? esc(s.url) : f === 'username' ? esc(s.username) : ''}" placeholder="${f === 'url' ? 'http://192.168.1.20:porta' : ''}">`).join('')}
+      ${HINTS[s.id] ? `<div class="msg">${HINTS[s.id]}</div>` : ''}
+      <div class="row" style="margin-top:12px"><button class="main" data-act="save">Guardar</button><button data-act="test">Testar</button></div>
+      <div class="msg" data-msg></div>
+    </div>`).join('');
+  const roleNames = { view: 'Consulta', manage: 'Gestor', admin: 'Administrador' };
+  $('users').innerHTML = c.users.map((u) => `<tr><td>${esc(u.name)}</td><td><select data-role="${esc(u.name)}" aria-label="Papel de ${esc(u.name)}">${Object.entries(roleNames).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td style="text-align:right"><button data-deluser="${esc(u.name)}">Apagar</button></td></tr>`).join('');
+  $('sessions').innerHTML = c.sessions.map((s) => `<tr><td>${esc(s.device)}</td><td>${esc(s.user)}</td><td>${new Date(s.lastSeen).toLocaleString('pt-PT')}</td><td style="text-align:right"><button data-delsession="${s.id}">Revogar</button></td></tr>`).join('');
+  api('GET', '/api/services?fresh=1').then((list) => list.forEach((s) => { const d = $('dot-' + s.id); if (d && s.enabled) d.className = 'dot ' + (s.ok ? 'ok' : 'bad'); })).catch(() => {});
+}
+
+document.addEventListener('click', async (ev) => {
+  const t = ev.target;
+  const card = t.closest && t.closest('[data-id]');
+  try {
+    if (card && t.dataset.act) {
+      const id = card.dataset.id, msg = card.querySelector('[data-msg]');
+      const body = {};
+      card.querySelectorAll('[data-f]').forEach((i) => { body[i.dataset.f] = i.type === 'checkbox' ? i.checked : i.value; });
+      await api('PUT', '/api/admin/service/' + id, body);
+      if (t.dataset.act === 'save') return say(msg, 'Guardado.', 'ok');
+      say(msg, 'A testar…');
+      const r = await api('POST', '/api/admin/test/' + id);
+      say(msg, r.ok ? 'Ligação confirmada.' : r.error, r.ok ? 'ok' : 'bad');
+      $('dot-' + id).className = 'dot ' + (r.ok ? 'ok' : 'bad');
+    }
+    if (t.dataset.deluser && confirm('Apagar o utilizador ' + t.dataset.deluser + ' e as sessões dele?')) { await api('DELETE', '/api/admin/users/' + t.dataset.deluser); showPanel(); }
+    if (t.dataset.delsession) { await api('DELETE', '/api/admin/sessions/' + t.dataset.delsession); showPanel(); }
+  } catch (e) { say(card ? card.querySelector('[data-msg]') : $('uMsg'), e.message, 'bad'); }
+});
+
+$('pairBtn').onclick = async () => {
+  try { const r = await api('POST', '/api/admin/paircode', { user: $('pairUser').value }); $('pairImg').src = r.qr; $('pairOut').hidden = false; say($('pairMsg'), 'Para ' + r.user + ' · a app vai ligar-se a ' + r.url); }
+  catch (e) { $('pairOut').hidden = false; say($('pairMsg'), e.message, 'bad'); }
+};
+$('sBtn').onclick = async () => {
+  try { await api('PUT', '/api/admin/settings', { publicUrl: $('sUrl').value, tmdbKey: $('sTmdb').value, traktKey: $('sTrakt').value, omdbKey: $('sOmdb').value, region: $('sRegion').value, language: $('sLang').value }); $('sTmdb').value = ''; $('sTrakt').value = ''; $('sOmdb').value = ''; say($('sMsg'), 'Guardado.', 'ok'); showPanel(); }
+  catch (e) { say($('sMsg'), e.message, 'bad'); }
+};
+$('uBtn').onclick = async () => {
+  try { await api('POST', '/api/admin/users', { name: $('uName').value, pass: $('uPass').value, role: $('uRole').value }); $('uName').value = ''; $('uPass').value = ''; say($('uMsg'), 'Utilizador criado.', 'ok'); showPanel(); }
+  catch (e) { say($('uMsg'), e.message, 'bad'); }
+};
+document.addEventListener('change', async (ev) => {
+  const name = ev.target.dataset && ev.target.dataset.role;
+  if (!name) return;
+  try { await api('PUT', '/api/admin/users/' + name, { role: ev.target.value }); say($('uMsg'), 'Papel alterado.', 'ok'); } catch (e) { say($('uMsg'), e.message, 'bad'); showPanel(); }
+});
+$('cBtn').onclick = async () => {
+  try { await api('PUT', '/api/admin/settings', { ntfyUrl: $('cNtfy').value, telegramToken: $('cTgToken').value, telegramChat: $('cTgChat').value }); $('cTgToken').value = ''; say($('cMsg'), 'Guardado.', 'ok'); showPanel(); }
+  catch (e) { say($('cMsg'), e.message, 'bad'); }
+};
+$('cTest').onclick = async () => { try { await api('POST', '/api/admin/channels/test'); say($('cMsg'), 'Teste enviado. Se não chegar, confirma o endereço ou o token.', 'ok'); } catch (e) { say($('cMsg'), e.message, 'bad'); } };
+$('aBtn').onclick = async () => {
+  try { await api('PUT', '/api/automation', { pauseOnStream: $('aStream').checked, retryFailed: $('aRetry').checked, schedule: { on: $('aSched').checked, from: $('aFrom').value, to: $('aTo').value, limitMb: $('aLimit').value } }); say($('aMsg'), 'Guardado.', 'ok'); showPanel(); }
+  catch (e) { say($('aMsg'), e.message, 'bad'); }
+};
+$('bExport').onclick = async () => {
+  try { const b = await api('GET', '/api/admin/backup'); const link = $('bLink'); link.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' })); link.hidden = false; say($('bMsg'), 'Pronto: carrega em "Guardar ficheiro".', 'ok'); }
+  catch (e) { say($('bMsg'), e.message, 'bad'); }
+};
+$('bImport').onclick = async () => {
+  try {
+    const f = $('bFile').files[0];
+    if (!f) return say($('bMsg'), 'Escolhe primeiro o ficheiro.', 'bad');
+    await api('POST', '/api/admin/restore', JSON.parse(await f.text()));
+    say($('bMsg'), 'Configuração reposta.', 'ok'); showPanel();
+  } catch (e) { say($('bMsg'), e.message || 'Ficheiro inválido', 'bad'); }
+};
+$('outBtn').onclick = async () => { try { await api('POST', '/api/logout'); } catch (e) {} token = ''; sessionStorage.removeItem('lmds'); start(); };
+start().catch((e) => { $('gate').hidden = false; say($('gMsg'), e.message, 'bad'); });
+</script>
+</body>
+</html>

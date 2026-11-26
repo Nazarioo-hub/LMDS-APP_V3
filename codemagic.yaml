@@ -1,0 +1,26 @@
+workflows:
+  ios-sem-assinatura:
+    name: iOS sem assinatura
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: app
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Criar a pasta ios se faltar
+        script: |
+          if [ ! -d ios ]; then dart tool/setup.dart; fi
+      - name: Dependências
+        script: flutter pub get
+      - name: Compilar sem assinatura
+        script: flutter build ios --release --no-codesign
+      - name: Empacotar IPA
+        script: |
+          VERSAO=$(grep '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d'+' -f1)
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry "LMDS-$VERSAO-sem-assinatura.ipa" Payload
+    artifacts:
+      - build/ipa/*.ipa

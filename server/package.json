@@ -1,0 +1,10 @@
+{
+  "name": "lmds-server",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor LMDS: guarda as chaves API e serve a app",
+  "scripts": { "start": "node src/index.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "qrcode": "^1.5.4" }
+}

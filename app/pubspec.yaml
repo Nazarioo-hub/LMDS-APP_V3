@@ -1,0 +1,35 @@
+name: lmds
+description: LMDS - gestor do servidor multimédia de casa.
+publish_to: "none"
+version: 0.3.0+3
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  flutter_secure_storage: ">=9.2.2 <11.0.0"
+  shared_preferences: ^2.3.0
+  mobile_scanner: ">=5.2.3 <8.0.0"
+  url_launcher: ^6.3.0
+  package_info_plus: ">=8.0.0 <10.0.0"
+  google_fonts: ^6.2.1
+  cached_network_image: ^3.4.1
+  local_auth: ^2.3.0
+
+dev_dependencies:
+  flutter_lints: ">=4.0.0 <7.0.0"
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#0A0B0E"
+  adaptive_icon_foreground: "assets/icon_fg.png"
